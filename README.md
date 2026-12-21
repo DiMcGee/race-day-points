@@ -46,6 +46,12 @@ People leave the page open for hours (the home-screen app especially), and an op
 
 On a weak connection (busy resort Wi-Fi), the page gives up on a request after 15 seconds and tries again on the next round, and the live strip says "can't connect, trying again" until a request gets through. A Wi-Fi sign-in page answering in the site's place counts as no connection, so what's loaded stays put.
 
+## Official results from FIS
+
+From 6 PM on race day, the bot checks FIS for each unofficial race at the start of every run (`relay/official.mjs`). When FIS has posted the official results and every finisher's time and FIS points match this site's, the race is marked official (`status=official`, `fis=` the FIS race id) and the page links to FIS. If anything differs, nothing changes and the differences go to the run's log. The FIS race id is found from another race of the same event that already has one, and the start list's codex confirms it.
+
+To check any day: **Actions** › **Official results** › **Run workflow**. Put a race number in the box to only compare that race with FIS and see what it found.
+
 ## After an event
 
 1. Save each race's final results into `races.txt` (in place of any `placeholder=1` start list), so the site no longer depends on its live feed.

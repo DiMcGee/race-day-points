@@ -1,0 +1,44 @@
+name: Official results
+# Checks FIS for official results of the site's unofficial races, and marks a race official when every
+# finisher's time and FIS points match (relay/official.mjs). The Live timing bot does the same at the start
+# of each run; this is the button for doing it any day: Actions > Official results > Run workflow.
+# Give it a race number to only compare that race with FIS and print what it found, changing nothing.
+
+on:
+  workflow_dispatch:
+    inputs:
+      race:
+        description: 'Only compare this race number with FIS, changing nothing (optional)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+  actions: write      # to start Publish site after its push
+
+concurrency:
+  group: official-results
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check FIS
+        env:
+          RACE: ${{ inputs.race }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node relay/official.mjs $RACE
+          if [ -z "$RACE" ] && ! git diff --quiet races.txt; then
+            git config user.name "race-day-points-bot"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -qam "Official results from FIS"
+            git pull -q --rebase origin main && git push -q origin HEAD:main
+            gh workflow run pages.yml --ref main
+          fi

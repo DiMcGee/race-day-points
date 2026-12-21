@@ -23,6 +23,7 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync, unlinkSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { checkOfficial } from './official.mjs';
 
 const RP = createRequire(import.meta.url)('../calc.js');
 const MIN = 60000;
@@ -161,8 +162,8 @@ async function publish(force) {
   if (!dirty || (!force && Date.now() - lastPublish < gap())) return;
   try {
     writeIndex();
-    sh('git add live.txt feeds');
-    const msg = 'Live timing: ' + (watch.map(id => `${id} ${known[id] ? known[id].state : ''}`.trim()).join(', ') || 'stopped watching finished races');
+    sh('git add live.txt feeds races.txt');
+    const msg = (sh('git diff --cached --name-only').includes('races.txt') ? 'Official results from FIS. ' : '') + 'Live timing: ' + (watch.map(id => `${id} ${known[id] ? known[id].state : ''}`.trim()).join(', ') || 'stopped watching finished races');
     if (sh('git diff --cached --name-only')) sh(`git commit -q -m ${JSON.stringify(msg)}`);
     sh('git pull -q --rebase --autostash -X theirs origin main');
     sh('git push -q origin HEAD:main');
@@ -180,6 +181,9 @@ function retire() {
   watch = watch.filter(id => !old.includes(id)); dirty = true;
   log('finished, no longer watching: ' + old.join(', '));
 }
+
+// First, official results: any race FIS has posted since the last run is checked against ours (relay/official.mjs).
+try { if (await checkOfficial(log)) dirty = true; } catch (e) { log('official results check failed: ' + e.message); }
 
 while (Date.now() - t0 < RUN_FOR) {
   await checkMode();
