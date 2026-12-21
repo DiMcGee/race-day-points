@@ -63,6 +63,8 @@ select,input[type=search],input[type=text],textarea{width:100%;min-height:44px;p
 .seg{display:inline-flex;gap:2px;padding:3px;border-radius:999px;border:1px solid rgba(255,255,255,.38)}
 .seg button{min-height:40px;padding:0 20px;border:0;border-radius:999px;background:none;color:#fff;font-weight:600;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--red)}
+#genderSeg{display:flex;width:100%;max-width:440px;margin-top:14px}
+#genderSeg button{flex:1;min-height:44px;font-size:17px}
 .board{display:grid;grid-template-columns:fit-content(55%) minmax(0,1fr);gap:6px 20px;margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.22)}
 .board .k{display:block;font-size:13px;color:var(--soft)}
 .board .v{display:block;font:700 clamp(52px,15vw,84px)/.9 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
@@ -96,7 +98,8 @@ select,input[type=search],input[type=text],textarea{width:100%;min-height:44px;p
 <h1 id="title">Loading results</h1>
 <p class="meta" id="meta"></p>
 <div class="scroll" id="seriesRow" aria-label="Series"></div>
-<div class="scroll" id="navRow"><div class="seg" id="genderSeg" aria-label="Women or men"></div><div id="dayRow" aria-label="Race day"></div></div>
+<div class="seg" id="genderSeg" aria-label="Women or men"></div>
+<div class="scroll" id="navRow"><div id="dayRow" aria-label="Race day"></div></div>
 <div id="liveRow"></div>
 <div class="board" id="board"></div>
 </div>
@@ -446,9 +449,20 @@ async function loadFeeds(all){
   return changed;
 }
 const sortKey = r => { const d = RP.raceDate(r); const m = /(\d+):(\d+)\s*(AM|PM)/i.exec(r.start || ''); const h = m ? (+m[1] % 12 + (/p/i.test(m[3]) ? 12 : 0)) * 60 + +m[2] : 0; return d.key + String(h).padStart(5, '0'); };
+// Once FIS publishes the points list that includes a race, the race steps off the screen: the list is the
+// real answer from then on. Its results still count behind the scenes, since each racer's next list is
+// built from their best results this season. If nothing current is left, the latest event stays up.
+const todayKey = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const current = r => { const L = RP.listForResult(RP.raceDate(r).key); return !L || L.published > todayKey(); };
+function shown(){
+  const all = races(), cur = all.filter(current);
+  if (cur.length || !all.length) return cur;
+  const last = all.reduce((a, b) => sortKey(b) > sortKey(a) ? b : a);
+  return all.filter(r => skey(r) === skey(last));
+}
 function groups(){
   const m = new Map();
-  races().forEach(r => { const k = skey(r); if (!m.has(k)) m.set(k, { key:k, name:r.name || 'Race', resort:r.resort || '', races:[] }); m.get(k).races.push(r); });
+  shown().forEach(r => { const k = skey(r); if (!m.has(k)) m.set(k, { key:k, name:r.name || 'Race', resort:r.resort || '', races:[] }); m.get(k).races.push(r); });
   const list = [...m.values()];
   list.forEach(g => { g.races.sort((a, b) => sortKey(a).localeCompare(sortKey(b))); g.last = sortKey(g.races[g.races.length - 1]); });
   return list.sort((a, b) => b.last.localeCompare(a.last));
