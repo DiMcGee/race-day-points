@@ -445,10 +445,11 @@ async function loadFeeds(all){
   }
   // All at once rather than one after another (quicker on a weak mountain signal). Skipped: races already
   // official on FIS (the built-in copy wins) and finished races already loaded (they won't change).
+  let changed = false;
+  for (const id of [...feeds.keys()]) if (!feedList.includes(id)) { feeds.delete(id); changed = true; }   // live timing deleted it (races get re-made under a new number)
   const official = new Set(seed.filter(r => r.status === 'official').map(r => r.id));
   const want = feedList.filter(id => !official.has(id) && (all || !feeds.has(id) || isLive(feeds.get(id))));
   const got = await Promise.all(want.map(id => getText('feeds/' + id + '.txt').then(RP.parseLiveTiming).catch(() => null)));
-  let changed = false;
   got.forEach((r, i) => {
     if (!r || !r.id || !r.racers.length) return;
     r.source = 'feed';
