@@ -1,4 +1,4 @@
 309795
 309824
 309825
-# publish-every=360s
+# publish-every=60s
