@@ -33,6 +33,13 @@ jobs:
         run: echo "type=$(gh api repos/${{ github.repository }}/pages --jq .build_type)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         if: steps.mode.outputs.type == 'workflow'
+      - name: Stamp the page version     # changes only when index.html or calc.js changes; open pages pick it up
+        if: steps.mode.outputs.type == 'workflow'
+        run: |
+          v=$(cat index.html calc.js | sha256sum | cut -c1-12)
+          sed -i "s/__BUILD__/$v/g" index.html
+          echo "$v" > version.txt
+          echo "page version $v"
       - uses: actions/configure-pages@v5
         if: steps.mode.outputs.type == 'workflow'
       - uses: actions/upload-pages-artifact@v3
@@ -42,3 +49,9 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@v5
         if: steps.mode.outputs.type == 'workflow'
+        continue-on-error: true
+      - name: Try once more     # now and then GitHub can't find the upload for a few seconds
+        if: steps.mode.outputs.type == 'workflow' && steps.deployment.outcome == 'failure'
+        run: sleep 10
+      - uses: actions/deploy-pages@v5
+        if: steps.mode.outputs.type == 'workflow' && steps.deployment.outcome == 'failure'

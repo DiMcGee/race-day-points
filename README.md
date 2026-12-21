@@ -32,6 +32,12 @@ The **Live timing** workflow (`.github/workflows/live-timing.yml`, running `rela
 - `live.txt` merges line by line (`.gitattributes`), so the bot's edits and a person's never overwrite each other.
 - To switch it off: **Actions** tab › **Live timing** › **⋯** › **Disable workflow**.
 
+## How open pages get new code
+
+People leave the page open for hours (the home-screen app especially), and an open page never reloads itself for new results, only for new code. When Pages publishes with GitHub Actions, the Publish site workflow stamps a version (a fingerprint of `index.html` + `calc.js`) into the page and into `version.txt`. An open page checks `version.txt` every couple of minutes: if the page's code changed, it shows a Reload bar, and loads the new code by itself the next time it comes back on screen. Nothing to do by hand. A copy published straight from the branch isn't stamped, so it skips the check.
+
+On a weak connection (busy resort Wi-Fi), the page gives up on a request after 15 seconds and tries again on the next round, and the live strip says "can't connect, trying again" until a request gets through. A Wi-Fi sign-in page answering in the site's place counts as no connection, so what's loaded stays put.
+
 ## After an event
 
 1. Save each race's final results into `races.txt` (in place of any `placeholder=1` start list), so the site no longer depends on its live feed.

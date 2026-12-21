@@ -51,9 +51,13 @@ select,input[type=search],input[type=text],textarea{width:100%;min-height:44px;p
 .btn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600;cursor:pointer;text-decoration:none;color:inherit}
 .btn.primary{background:var(--red);border-color:var(--red);color:#fff}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.updbar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:50;display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:520px;margin:0 auto;padding:8px 8px 8px 16px;border-radius:14px;background:var(--board);color:#fff;font-weight:600;box-shadow:0 6px 24px rgba(0,0,0,.3)}
+.updbar[hidden]{display:none}
+.updbar button{min-height:40px;padding:0 16px;border:0;border-radius:999px;background:#fff;color:#0b2f5c;font:inherit;font-weight:700;cursor:pointer}
 </style>
 </head>
 <body>
+<div class="updbar" id="updateBar" role="status" hidden><span>Race Day Points has an update</span><button type="button" id="updateBtn">Reload</button></div>
 
 <header class="band">
 <style>
@@ -365,7 +369,7 @@ tr.sum td{font-weight:600;border-bottom:0}
 <div class="panel" id="panel" role="dialog" aria-modal="true" aria-labelledby="shName" tabindex="-1"></div>
 </div>
 
-<script src="calc.js?v=20261221"></script>
+<script src="calc.js?v=__BUILD__"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -460,18 +464,35 @@ const startDue = r => {
 // During race hours a GitHub workflow (relay/live.mjs) saves live timing's results feed to feeds/<race>.txt
 // and lists the races in feeds/index.txt. Open pages check for newer copies every 30 seconds.
 let feeds = new Map(), feedList = [], feedAt = 0;
+// A weak signal (busy resort Wi-Fi) can leave a request hanging for minutes, which would hold up every
+// update after it. Give up after 15 seconds; the next round tries again.
+// A Wi-Fi sign-in page can also answer in the site's place: treat that as no connection, and keep what's loaded.
+let netBad = false;
+async function fetchFresh(u){
+  const ac = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ac && setTimeout(() => ac.abort(), 15000);
+  try {
+    const r = await fetch(u + (u.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store', signal: ac ? ac.signal : undefined });
+    return { r, t: r.ok ? await r.text() : '' };
+  } finally { if (timer) clearTimeout(timer); }
+}
 async function getText(u){
-  const r = await fetch(u + (u.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store' });
-  if (!r.ok) throw new Error(r.status);
-  const lm = Date.parse(r.headers.get('Last-Modified') || '');   // when GitHub last published the site
-  if (lm > siteAt) siteAt = lm;
-  return r.text();
+  try {
+    const { r, t } = await fetchFresh(u);
+    if (!r.ok) throw new Error(r.status);
+    if (/<html|<!doctype/i.test(t)) throw new Error('not the site');
+    const lm = Date.parse(r.headers.get('Last-Modified') || '');   // when GitHub last published the site
+    if (lm > siteAt) siteAt = lm;
+    netBad = false;
+    return t;
+  } catch (e) { netBad = true; throw e; }
 }
 // How often the bot publishes: feeds/index.txt says (# publish-every=60s), 6 minutes if it doesn't.
 // Counts down from the last publish; after that, "any moment" for 5 minutes.
 let publishEvery = 6 * 60000;
 let siteAt = 0;
 function nextIn(every){
+  if (netBad) return 'can\'t connect, trying again';   // the phone's connection, not the site
   const base = siteAt || Math.max(0, ...[...feeds.values()].map(r => r.srv || 0));
   if (!base) return '';
   const left = Math.min(base + every - Date.now(), every);   // a phone clock running slow never shows more than the full wait
@@ -1032,8 +1053,34 @@ let refreshing = false;
 async function tick(){
   if (refreshing || document.hidden || !loaded) return;
   refreshing = true;
-  try { await loadFeeds(false); } finally { refreshing = false; }
+  try {
+    await loadFeeds(false);
+    if (Date.now() - versionAt > 2 * 60000) { await checkVersion(); if (newVersion) $('updateBar').hidden = false; }
+  } finally { refreshing = false; }
 }
+// New code for the page itself. The Publish site workflow stamps BUILD (here, on calc.js and in version.txt)
+// from index.html + calc.js, so it only changes when the page's code does. A page left open, like the
+// home-screen app, checks version.txt: it loads the new code when it comes back on screen, or offers Reload.
+const BUILD = '__BUILD__';
+let cameFor = ''; try { cameFor = decodeURIComponent((/[?&]v=([^&#]*)/.exec(location.search) || [])[1] || ''); } catch (e) {}
+let newVersion = '', versionAt = 0;
+async function checkVersion(){
+  if (inArtifact || BUILD.startsWith('__')) return;   // not stamped: a copy on a computer, or published straight from the branch
+  versionAt = Date.now();
+  try {
+    const { r, t } = await fetchFresh('version.txt');
+    const v = r.ok ? t.trim() : '';
+    if (/^[\w-]{6,40}$/.test(v) && v !== BUILD) newVersion = v;
+  } catch (e) {}
+}
+function loadNew(auto){
+  let tried = '';
+  try { tried = sessionStorage.getItem('rdp-loaded') || ''; } catch (e) {}
+  if (auto && (tried === newVersion || cameFor === newVersion)) { $('updateBar').hidden = false; return; }   // already tried once: leave it to the Reload button
+  try { sessionStorage.setItem('rdp-loaded', newVersion); } catch (e) {}
+  location.replace(location.pathname + '?v=' + encodeURIComponent(newVersion) + location.hash);   // a new address skips the browser's saved copy
+}
+$('updateBtn').addEventListener('click', () => loadNew(false));
 // Start fresh: clear what the site remembers on this phone. Two taps instead of a pop-up, which some browsers block.
 let freshArmed = 0;
 function startFresh(b){
@@ -1042,7 +1089,12 @@ function startFresh(b){
   location.replace(location.pathname);
 }
 setInterval(tick, 30000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); render(); } });
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden) return;
+  tick(); render();
+  if (!newVersion && Date.now() - versionAt > 60000) await checkVersion();
+  if (newVersion) loadNew(true);   // back on screen with an older copy of the page: load the new one
+});
 async function delRace(id){
   if (db) { try { await db.doc('races/' + id).delete(); } catch (e) {} }
   saveList(LOCAL, { id, gone: true }, 'id');
@@ -1134,6 +1186,8 @@ function start(d){
     S.clubOpen = false;
     try { window.history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
   }
+  if (cameFor && !inArtifact) { try { window.history.replaceState(null, '', location.pathname + location.hash); } catch (e) {} }   // tidy the address after loading new code
+  checkVersion().then(() => { if (newVersion) loadNew(true); });   // opened an older saved copy of the page: load the new one
   if (S.smode !== 'cup') S.smode = 'fis';
   delete S.home;
   $('q').value = S.q || ''; $('custom').value = S.custom || ''; $('raceUrl').value = S.url || ''; $('raw').value = S.raw || '';
