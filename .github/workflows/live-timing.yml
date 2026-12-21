@@ -8,7 +8,7 @@ on:
     branches: [main]
     paths: [live.txt]
   schedule:
-    - cron: '*/20 14-23 * * *'   # every 20 minutes from about 7 or 8 AM to 5 or 6 PM Alberta time
+    - cron: '7,27,47 14-23 * * *'   # every 20 minutes from about 7 or 8 AM to 5 or 6 PM Alberta time
   workflow_dispatch:
 
 permissions:
@@ -34,4 +34,4 @@ jobs:
         run: |
           git config user.name "race-day-points-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          node relay/live.mjs 
+          node relay/live.mjs
