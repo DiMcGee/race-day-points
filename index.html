@@ -324,6 +324,7 @@ tr.sum td{font-weight:600;border-bottom:0}
 <p>Times and list points come from live-timing.com until FIS posts the official results. The penalty follows the FIS Alpine Points Rules 2026/27, and every race checked so far has matched FIS's official results to the hundredth. Next-list numbers are estimates until FIS publishes the list.</p>
 <p>During a race, scores marked ≈ are estimates. Racers still to run 2 are scored as if run 2 matches run 1, then at the run-2 pace once three racers have finished both runs. The penalty and the leader's time can still change until the last racer is down.</p>
 <p id="dbNote"></p>
+<p class="fresh">Races come in by themselves from FIS's calendar: every FIS race in Alberta and BC, live when it's on live timing and official once FIS confirms it. <button type="button" class="linkish" data-add="1">Add another race from live timing</button></p>
 <p id="freshWrap" class="fresh"><button type="button" class="linkish" id="freshBtn">Start fresh on this phone</button><br><span class="note">Clears your picked clubs, races you added and settings here. The built-in races stay.</span></p>
 </div>
 </footer>
@@ -610,7 +611,7 @@ function render(){
   $('title').textContent = g.name;
   $('meta').textContent = [title(g.resort), [...new Set(g.races.map(r => r.event))].join(' and '), dateRange(g)].filter(Boolean).join(' · ');
   $('seriesRow').innerHTML = (gs.length > 1 ? gs.map(x => `<button type="button" class="pill" data-series="${esc(x.key)}" aria-pressed="${x.key === g.key}">${esc(x.name)}</button>`).join('') : '')   // one event: the title already names it
-    + `<button type="button" class="pill add" data-add="1" aria-pressed="${S.add}">+ Add a race</button>`;
+;   // races come from FIS's calendar now; adding one by hand lives in the footer
   $('genderSeg').hidden = genders.length < 2;
   $('genderSeg').innerHTML = genders.map(x => `<button type="button" data-gender="${esc(x)}" aria-pressed="${x === S.gender}">${esc(x)}</button>`).join('');
   $('dayRow').innerHTML = gr.map(r => `<button type="button" class="pill" data-day="${esc(r.id)}" aria-pressed="${S.day === r.id}">${esc(RP.raceDate(r).label)}<span>${esc(RP.disc(r.event).code)}</span>${res(r).live && started(r) ? '<i class="dot" title="Live"></i>' : ''}</button>`).join('')
