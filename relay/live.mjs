@@ -131,3 +131,13 @@ while (Date.now() - t0 < RUN_FOR) {
   await sleep(PULL_EVERY);
 }
 publish(true);
+
+// Still racing when this run's time is up: start the next run so coverage doesn't lapse.
+// (A run started with the workflow's own token is allowed to start another; it waits for this one to finish.)
+const still = watch.some(id => known[id] && WAITING.includes(known[id].state)) || pending().length;
+if (still && process.env.GITHUB_TOKEN && process.env.GITHUB_REPOSITORY) {
+  const r = await fetch(`https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/actions/workflows/live-timing.yml/dispatches`, {
+    method: 'POST', body: JSON.stringify({ ref: 'main' }),
+    headers: { Authorization: 'Bearer ' + process.env.GITHUB_TOKEN, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' } });
+  log(r.ok ? 'still racing: started the next run' : `still racing, but couldn't start the next run (${r.status})`);
+}

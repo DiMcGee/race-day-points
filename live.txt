@@ -1,2 +1,4 @@
 # Race numbers to pull from live-timing.com during race hours, one per line.
 # Start lists in races.txt marked placeholder=1 are found by themselves on race day.
+309817   # Dec 21 Panorama SL women, 10:15
+309818   # Dec 21 Panorama SL men, 11:15
