@@ -49,6 +49,8 @@ export function resultRows(html) {
 }
 
 export const isOfficial = html => /official results/i.test(html) && !/unofficial results/i.test(html);
+// FIS posts official times first; the points count once the jury's reports are in ("Valid for FIS Pts: YES").
+export const pointsValid = html => /Valid for FIS Pts:\s*YES/i.test(clean(html));
 export const codexOf = html => (/CODEX:\s*<?[^0-9<]*?(\d{3,5})/i.exec(html.replace(/<[^>]*>/g, ' ')) || [])[1] || '';
 
 // Compare FIS's finishers with ours. Returns { ok, checked, problems[] }.
@@ -103,6 +105,7 @@ export async function checkOfficial(log, file = 'races.txt', now = Date.now()) {
       }
       const html = await get(fisId);
       if (!isOfficial(html)) { log(`official: FIS race ${fisId} (${race.id}) not posted as official yet`); continue; }
+      if (!pointsValid(html)) { log(`official: FIS race ${fisId} (${race.id}) has official times, but its FIS points aren't valid yet (waiting for reports)`); continue; }
       const rows = resultRows(html);
       if (!rows.length) { log(`official: FIS race ${fisId} has no result rows yet`); continue; }
       // FIS points depend on the race's level (minimum penalty, category adder): accept the level that matches.
@@ -132,7 +135,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const race = RP.parseSeed(readFileSync('races.txt', 'utf8')).find(r => r.id === only);
     if (!race || !race.fis) { log(`race ${only} needs a fis= id in races.txt for a dry run`); process.exit(1); }
     const html = await fisPage(race.fis), rows = resultRows(html);
-    log(`FIS race ${race.fis}: official=${isOfficial(html)} codex=${codexOf(html)} rows=${rows.length} finishers=${rows.filter(r => r.rank != null).length}`);
+    log(`FIS race ${race.fis}: official=${isOfficial(html)} pointsValid=${pointsValid(html)} codex=${codexOf(html)} rows=${rows.length} finishers=${rows.filter(r => r.rank != null).length}`);
     log('event races:', JSON.stringify(eventRaces(html)));
     log('first rows:', JSON.stringify(rows.slice(0, 3).map(r => r.cells)));
     for (const level of RP.LEVELS) { const c = compare(race, rows, level); log(`${level.id}: ok=${c.ok} checked=${c.checked} problems=${c.problems.length}`, c.problems.slice(0, 3)); }

@@ -801,3 +801,27 @@ codex=0736
 55|PARKHILL, Kingsley|CAN|BCST|U21|8833|54.30|55.87|1:50.17
 2|KERTESZ-KNIGHT, Jake|CAN|CASTD|SR|2977|49.71|53.55|1:43.26
 134|Jarrett, Cadel|USA|MRST|U18|99999|57.31|59.60|1:56.91
+
+@race pending-5713
+name=MACLACHLAN GMC CUP
+event=Slalom
+gender=Women
+resort=PANORAMA MOUNTAIN RESORT
+region=CAN - BC
+start=12/22/2026
+status=unofficial
+state=pre
+placeholder=1
+codex=5713
+
+@race pending-0757
+name=MACLACHLAN GMC CUP
+event=Slalom
+gender=Men
+resort=PANORAMA MOUNTAIN RESORT
+region=CAN - BC
+start=12/22/2026
+status=unofficial
+state=pre
+placeholder=1
+codex=0757
