@@ -18,6 +18,14 @@ Made by Mama McGee for racers, parents and anyone who's ever been asked "what di
 
 Tap **+ Add a race**, paste the live-timing link, open the results data, copy it and paste it back. During a race, tap **Update** and paste again for the latest.
 
+## Before each race weekend
+
+1. Make sure the races are in: live-timing race numbers in `live.txt`, or start lists in `races.txt` with `placeholder=1` (their numbers get found on race day).
+2. On each race morning, before the first start: **Actions** tab › **Live timing** › **Run workflow** › **Run workflow**. It works from a phone browser. Any time that morning is fine: once it sees today's races (posted on live-timing or waiting as start lists), it waits for the start by itself. If the run stops within seconds, it found nothing for today in `live.txt` or `races.txt`.
+3. During the day, check that **Live timing** shows a run in progress (a yellow dot).
+
+Live updates only work for races on live-timing.com (Split Second timing). Races timed with Vola or shown on FIS live results can still be added afterwards from their official results.
+
 ## Live updates on race day
 
 The **Live timing** workflow (`.github/workflows/live-timing.yml`, running `relay/live.mjs`) keeps the site current during races:
@@ -27,8 +35,8 @@ The **Live timing** workflow (`.github/workflows/live-timing.yml`, running `rela
 - Open pages check for new results every 30 seconds and count down to the next update, using the pace the bot writes into `feeds/index.txt`.
 - A start list added ahead of time in `races.txt` with `placeholder=1` gets its live-timing race number found automatically on race day.
 - If live timing deletes a race and re-makes it under a new number (it happened on Dec 21), the bot drops the old number after three tries and finds the new one by date, event, women/men and hill.
-- It starts itself every 20 minutes during the day, keeps itself going past GitHub's 6-hour limit while racing, and stops within seconds when nothing is racing. Finished races drop off `live.txt` the next day.
-- GitHub ties the 20-minute timer to whoever last edited the `cron` line in the workflow. It has to be a person's account: after a bot or app edits that line, the timer stays silent until a person edits it again.
+- Once started, it keeps itself going past GitHub's 6-hour limit while racing, and stops about 45 minutes after the last racer finishes (live timing can pause that long mid-race). Finished races drop off `live.txt` the next day.
+- **Starting it.** The workflow asks GitHub to start it every 20 minutes during the day, but GitHub's timer is best effort and gives brand-new repositories the lowest priority: as of Dec 21, 2026 it had never fired here. Until it does, start the bot on race morning (see below). A push that changes `live.txt` also starts it.
 - `live.txt` merges line by line (`.gitattributes`), so the bot's edits and a person's never overwrite each other.
 - To switch it off: **Actions** tab › **Live timing** › **⋯** › **Disable workflow**.
 
