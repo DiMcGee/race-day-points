@@ -10,8 +10,12 @@
 // Races to watch come from live.txt, plus any start list in races.txt marked placeholder=1 whose
 // date is today: the script finds that race's number on live timing by itself, by checking the race
 // numbers created since the last one it saw (kept in feeds/probe.txt).
+//
+// Organisers sometimes delete a race and re-make it under a new number (Dec 21: both slaloms, 30 minutes
+// late). When a watched race keeps answering "invalidRaceID", it comes off the site and the script looks
+// for its new number the same way, by date, event, women/men and hill.
 
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, unlinkSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 
@@ -26,6 +30,7 @@ const TZ = 'America/Edmonton';
 const FEED_URL = process.env.FEED_URL || 'https://www.live-timing.com/includes/aj_race.php?r={id}&&m=1&u=0';
 const UA = 'Mozilla/5.0 (compatible; RaceDayPoints/1.0; +https://racedaypoints.ca)';
 const RUNNING = ['run1', 'between', 'run2'], WAITING = ['pre', ...RUNNING];
+const GONE = 'gone', GONE_AFTER = 3;   // "invalidRaceID" this many pulls in a row = deleted, not a blip
 
 const t0 = Date.now();
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
@@ -39,13 +44,14 @@ const sameSlot = (a, b) => RP.raceDate(a).key === RP.raceDate(b).key && up(a.gen
   && RP.disc(a.event).code === RP.disc(b.event).code && (up(a.resort) === up(b.resort) || up(a.name) === up(b.name));
 const body = t => t.slice(t.indexOf('|') + 1);     // the feed without its first token, which is just the server clock
 
-// One race's results feed, or null if live timing has no race with that number (or didn't answer).
+// One race's results feed; GONE if live timing says there's no race with that number; null if it didn't answer.
 async function grab(id) {
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20000);
   try {
     const r = await fetch(FEED_URL.replace('{id}', id), { headers: { 'User-Agent': UA }, signal: ctl.signal });
     if (!r.ok) return null;
     let t = (await r.text()).trim();
+    if (/^invalidRaceID=/.test(t)) return GONE;
     const end = t.indexOf('|endC|');
     if (end >= 0) t = t.slice(0, end + 6);
     return new RegExp('\\|hID=' + id + '\\|').test(t) ? t : null;
@@ -56,11 +62,12 @@ mkdirSync('feeds', { recursive: true });
 const placeholders = RP.parseSeed(read('races.txt')).filter(r => r.placeholder);
 let watch = idsIn(read('live.txt')), index = idsIn(read('feeds/index.txt'));
 let probeFrom = parseInt(read('feeds/probe.txt', '0'), 10) || 0;
-const known = {}, lastBody = {}, lastSaved = {};
+const known = {}, lastBody = {}, lastSaved = {}, gone = {}, lost = [];
 for (const id of index) { const t = read(`feeds/${id}.txt`); if (t) { known[id] = RP.parseLiveTiming(t); lastBody[id] = body(t.trim()); } }
 let dirty = false, lastPublish = 0, lastProbe = 0;
 
-const pending = () => placeholders.filter(p => RP.raceDate(p).key === today() && !Object.values(known).some(r => sameSlot(r, p)));
+// Today's races still to find: start lists loaded ahead (placeholders) and races live timing deleted and re-made
+const pending = () => [...placeholders, ...lost].filter(p => RP.raceDate(p).key === today() && !Object.values(known).some(r => sameSlot(r, p)));
 
 async function probe() {
   const want = pending();
@@ -68,7 +75,7 @@ async function probe() {
   let id = probeFrom + 1, misses = 0, n = 0;
   while (misses < PROBE_MISSES && n++ < PROBE_MAX) {
     const t = await grab(id);
-    if (!t) { misses++; id++; continue; }
+    if (!t || t === GONE) { misses++; id++; continue; }
     misses = 0; probeFrom = id;
     const r = RP.parseLiveTiming(t), p = want.find(x => sameSlot(r, x));
     if (p && !watch.includes(String(id))) {
@@ -83,10 +90,24 @@ async function probe() {
   writeFileSync('feeds/probe.txt', probeFrom + '\n');
 }
 
+// Live timing deleted a race: stop watching it, take it off the site, and look for its new number.
+function forget(id) {
+  const was = known[id];
+  if (was && !lost.some(l => l.id === id)) lost.push(was);
+  watch = watch.filter(x => x !== id); delete known[id]; delete lastBody[id]; delete gone[id];
+  if (index.includes(id)) { index = index.filter(x => x !== id); writeFileSync('feeds/index.txt', index.join('\n') + (index.length ? '\n' : '')); }
+  if (existsSync(`feeds/${id}.txt`)) unlinkSync(`feeds/${id}.txt`);
+  writeFileSync('live.txt', read('live.txt').split(/\r?\n/).filter(l => l.replace(/#.*/, '').trim() !== id).join('\n'));
+  dirty = true; lastProbe = 0;   // search right away
+  log(`race ${id} was deleted on live timing, no longer watching it` + (was ? `; looking for the re-made ${was.event} ${was.gender}` : ''));
+}
+
 async function pull() {
-  for (const id of watch) {
+  for (const id of [...watch]) {
     const t = await grab(id);
+    if (t === GONE) { gone[id] = (gone[id] || 0) + 1; if (gone[id] >= GONE_AFTER) forget(id); else log(`race ${id}: live timing says no such race (${gone[id]} of ${GONE_AFTER})`); continue; }
     if (!t) { log(`race ${id}: no results feed`); continue; }
+    gone[id] = 0;
     const r = RP.parseLiveTiming(t), b = body(t);
     known[id] = r;
     if (b !== lastBody[id] || (RUNNING.includes(r.state) && Date.now() - (lastSaved[id] || 0) >= REFRESH)) {
