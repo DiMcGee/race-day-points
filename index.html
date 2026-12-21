@@ -462,9 +462,9 @@ async function getText(u){
   if (lm > siteAt) siteAt = lm;
   return r.text();
 }
-// The bot publishes at most every 6 minutes while racing (GitHub Pages rebuilds about 10 times an hour),
-// and every 10 between runs. Counts down from the last publish; after that, "any moment" for 5 minutes.
-const PUBLISH_EVERY = 6 * 60000, QUIET_EVERY = 10 * 60000;
+// The bot publishes at most every 6 minutes (GitHub Pages rebuilds about 10 times an hour), as soon as
+// anything changes. Counts down from the last publish; after that, "any moment" for 5 minutes.
+const PUBLISH_EVERY = 6 * 60000;
 let siteAt = 0;
 function nextIn(every){
   const base = siteAt || Math.max(0, ...[...feeds.values()].map(r => r.srv || 0));
@@ -475,7 +475,7 @@ function nextIn(every){
   return 'next update in ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
 }
 const nxText = el => { const t = nextIn(+el.dataset.every); return t ? (el.dataset.sep ? ' · ' : '') + t : ''; };
-setInterval(() => { if (!document.hidden) document.querySelectorAll('.nx').forEach(el => { el.textContent = nxText(el); }); }, 1000);
+setInterval(() => { if (!document.hidden) document.querySelectorAll('#liveRow .nextup').forEach(el => { el.textContent = nxText(el); }); }, 1000);
 async function loadFeeds(all){
   if (inArtifact) return false;
   if (all || Date.now() - feedAt > 2 * 60000) {
@@ -653,8 +653,8 @@ function liveStrip(race, R){
   const at = race.srv || race.updated, stale = at ? Date.now() - at > 20 * 60000 : false;
   const day = at && new Date(at).toDateString() !== new Date().toDateString() ? new Date(at).toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' : '';
   const when = at ? 'as of ' + day + clock(at) : '';
-  const nx = auto ? `<span class="nx" data-every="${R.state === 'between' ? QUIET_EVERY : PUBLISH_EVERY}"${when ? ' data-sep="1"' : ''}></span>` : '';
-  return `<span class="lv${stale ? ' old' : ''}">LIVE</span><span>${esc(liveText(race, R))}<small>${esc(when)}${nx}</small></span>` + btn;
+  const nextup = auto ? `<span class="nextup" data-every="${PUBLISH_EVERY}"${when ? ' data-sep="1"' : ''}></span>` : '';   // its own class: rows use .nx for "next list"
+  return `<span class="lv${stale ? ' old' : ''}">LIVE</span><span>${esc(liveText(race, R))}<small>${esc(when)}${nextup}</small></span>` + btn;
 }
 
 // Race stats: how many beat their FIS points, how many didn't finish, and what one second costs.
@@ -679,7 +679,7 @@ function renderDay(g, race){
   filtersFor(R.classes, clubs);
   $('how').hidden = !w; $('statsCard').hidden = !w;
   $('liveRow').innerHTML = live ? liveStrip(race, R) : '';
-  $('liveRow').querySelectorAll('.nx').forEach(el => { el.textContent = nxText(el); });
+  $('liveRow').querySelectorAll('.nextup').forEach(el => { el.textContent = nxText(el); });
   if (w) renderStats(R);
   const lands = `<span class="k">Lands on</span><b>${nextL ? ord(nextL.n) + ' FIS list' : 'Next FIS list'}</b><span class="s">${nextL ? 'out ' + short(nextL.published) + ', used from ' + short(nextL.from) : ''}</span>`;
   $('board').innerHTML = w
