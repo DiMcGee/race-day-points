@@ -1,2 +1,3 @@
 # Race numbers to pull from live-timing.com during race hours, one per line.
 # Start lists in races.txt marked placeholder=1 are found by themselves on race day.
+309795   # test: Dec 20 men GS, finished
