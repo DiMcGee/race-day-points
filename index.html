@@ -469,7 +469,7 @@ let siteAt = 0;
 function nextIn(every){
   const base = siteAt || Math.max(0, ...[...feeds.values()].map(r => r.srv || 0));
   if (!base) return '';
-  const left = base + every - Date.now();
+  const left = Math.min(base + every - Date.now(), every);   // a phone clock running slow never shows more than the full wait
   if (left <= 0) return left > -5 * 60000 ? 'next update any moment' : '';
   const sec = Math.ceil(left / 1000);
   return 'next update in ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
