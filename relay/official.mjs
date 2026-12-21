@@ -128,6 +128,20 @@ export async function importListed(log, file = 'races.txt', list = 'fis.txt') {
   try { ids = readFileSync(list, 'utf8').split(/\r?\n/).map(l => l.replace(/#.*/, '').trim()).map(l => (/raceid=(\d+)/i.exec(l) || /^(\d{5,7})$/.exec(l) || [])[1]).filter(Boolean); }
   catch (e) { return false; }
   let text = readFileSync(file, 'utf8'), changed = false;
+  const now = Date.now(), dayStart = r => Date.parse(RP.raceDate(r).key + 'T00:00:00-07:00');
+  // Expected races from the FIS calendar that never showed up on live timing (Vola, FIS live...): their turn too.
+  const unfound = RP.parseSeed(text).filter(r => r.placeholder && r.fis && now - dayStart(r) > 18 * 3600000 && now - dayStart(r) < 45 * DAY);
+  for (const p of unfound) {
+    try {
+      const html = await fisPage(p.fis);
+      if (!isOfficial(html) || !pointsValid(html)) continue;
+      const block = buildFromFis(html, p.fis), race = RP.parseSeed(block)[0], c = compare(race, resultRows(html));
+      if (!c.ok) { log(`fis import: FIS race ${p.fis}: ${c.problems.length} scores don't come out the same as FIS's, left as is`); continue; }
+      const start = text.indexOf(`@race ${p.id}\n`), next = text.indexOf('\n@race ', start + 1), end = next < 0 ? text.length : next + 1;
+      text = text.slice(0, start) + block + text.slice(end); changed = true;
+      log(`fis import: ${p.id} wasn't on live timing; built from FIS's official results (${race.racers.length} racers)`);
+    } catch (e) { log(`fis import: FIS race ${p.fis}: ${e.message}`); }
+  }
   const have = new Set(RP.parseSeed(text).map(r => r.fis).filter(Boolean));
   for (const id of [...new Set(ids)].filter(id => !have.has(id))) {
     try {
@@ -144,12 +158,12 @@ export async function importListed(log, file = 'races.txt', list = 'fis.txt') {
   return changed;
 }
 
-function mark(text, id, fisId) {
+function mark(text, id, fisId, codex) {
   const start = text.indexOf(`@race ${id}\n`);
   if (start < 0) return text;
   const next = text.indexOf('\n@race ', start + 1), end = next < 0 ? text.length : next + 1;
-  let block = text.slice(start, end).replace(/^status=unofficial$/m, 'status=official');
-  if (!/^fis=/m.test(block)) block = block.replace(/^status=official$/m, `status=official\nfis=${fisId}`);
+  let block = text.slice(start, end).replace(/^status=unofficial$/m, 'status=official').replace(/^(fis|codex)=.*\n/gm, '');
+  block = block.replace(/^status=official$/m, `status=official\nfis=${fisId}` + (codex ? `\ncodex=${codex}` : ''));
   return text.slice(0, start) + block + text.slice(end);
 }
 
@@ -158,7 +172,7 @@ export async function checkOfficial(log, file = 'races.txt', now = Date.now()) {
   let text = readFileSync(file, 'utf8');
   const races = RP.parseSeed(text);
   const dayStart = r => Date.parse(RP.raceDate(r).key + 'T00:00:00-07:00');   // race day, Mountain time
-  const todo = races.filter(r => r.status !== 'official' && !r.placeholder && r.codex && /^\d+$/.test(r.id)
+  const todo = races.filter(r => r.status !== 'official' && !r.placeholder && (r.codex || r.fis || r.fisevent) && /^\d+$/.test(r.id)
     && now - dayStart(r) > 18 * 3600000 && now - dayStart(r) < 45 * DAY);   // from 6 PM on race day, for 45 days
   if (!todo.length) return false;
   let changed = false;
@@ -166,33 +180,33 @@ export async function checkOfficial(log, file = 'races.txt', now = Date.now()) {
   const get = async id => { if (!pages.has(id)) pages.set(id, await fisPage(id)); return pages.get(id); };
   for (const race of todo) {
     try {
-      let fisId = race.fis;
-      if (!fisId) {
-        const sib = races.find(r => r.fis && r.name === race.name && r.resort === race.resort);
-        if (!sib) { log(`official: ${race.id} has no FIS race id yet, and no other race of its event has one`); continue; }
-        const d = RP.raceDate(race), dd = d.key.slice(8, 10) + '.' + d.key.slice(5, 7) + '.' + d.key.slice(0, 4);
-        const g = norm(race.gender) + 's', ev = norm(race.event);
-        const options = eventRaces(await get(sib.fis)).filter(o => o.label.startsWith(dd) && norm(o.label).includes(g)
-          && norm(o.label).includes(ev) && (ev.includes('giant') || !norm(o.label).includes('giant')));
-        for (const o of options) { if (codexOf(await get(o.id)) === race.codex) { fisId = o.id; break; } }
-        if (!fisId) { log(`official: no FIS race for ${race.id} (${dd} ${race.gender} ${race.event}, codex ${race.codex}) among ${options.length} candidates`); continue; }
-      }
-      const html = await get(fisId);
-      if (!isOfficial(html)) { log(`official: FIS race ${fisId} (${race.id}) not posted as official yet`); continue; }
-      if (!pointsValid(html)) { log(`official: FIS race ${fisId} (${race.id}) has official times, but its FIS points aren't valid yet (waiting for reports)`); continue; }
-      const rows = resultRows(html);
-      if (!rows.length) { log(`official: FIS race ${fisId} has no result rows yet`); continue; }
-      // FIS points depend on the race's level (minimum penalty, category adder): accept the level that matches.
-      const tries = RP.LEVELS.map(level => ({ level, ...compare(race, rows, level) }));
-      const c = tries.find(t => t.ok) || tries.reduce((a, b) => (b.problems.length < a.problems.length ? b : a));
-      if (c.ok) {
-        text = mark(text, race.id, fisId); changed = true;
-        log(`official: ${race.id} matches FIS race ${fisId} for all ${c.checked} finishers (${c.level.id}), marked official`);
-      } else {
-        log(`official: ${race.id} vs FIS race ${fisId}: ${c.problems.length} differences in ${c.checked} finishers, left unofficial for a person to check`);
+      const known = race.fis || (races.find(r => r.fis && ((race.fisevent && r.fisevent === race.fisevent) || (r.name === race.name && r.resort === race.resort))) || {}).fis;
+      if (!known) { log(`official: ${race.id} has no FIS race id yet, and no other race of its event has one`); continue; }
+      const d = RP.raceDate(race), dd = d.key.slice(8, 10) + '.' + d.key.slice(5, 7) + '.' + d.key.slice(0, 4);
+      const g = norm(race.gender) + 's', ev = norm(race.event);
+      const slotMates = eventRaces(await get(known)).filter(o => o.label.startsWith(dd) && norm(o.label).includes(g)
+        && norm(o.label).includes(ev) && (ev.includes('giant') || !norm(o.label).includes('giant'))).map(o => o.id);
+      const cands = [...new Set([race.fis, ...slotMates].filter(Boolean))];
+      let done = false, why = 'no FIS race on that day matches';
+      for (const id of cands) {
+        const html = await get(id);
+        if (race.codex && !race.fis && codexOf(html) !== race.codex) continue;
+        if (!isOfficial(html)) { why = `FIS race ${id} isn't posted as official yet`; continue; }
+        if (!pointsValid(html)) { why = `FIS race ${id} has official times, but its FIS points aren't valid yet (waiting for reports)`; continue; }
+        const rows = resultRows(html);
+        if (!rows.length) { why = `FIS race ${id} has no result rows yet`; continue; }
+        // FIS points depend on the race's level (minimum penalty, category adder): accept the level that matches.
+        const tries = RP.LEVELS.map(level => ({ level, ...compare(race, rows, level) }));
+        const c = tries.find(t => t.ok) || tries.reduce((a, b) => (b.problems.length < a.problems.length ? b : a));
+        if (c.ok) {
+          text = mark(text, race.id, id, codexOf(html)); changed = true; done = true;
+          log(`official: ${race.id} matches FIS race ${id} for all ${c.checked} finishers (${c.level.id}), marked official`);
+          break;
+        }
+        why = `${race.id} vs FIS race ${id}: ${c.problems.length} differences in ${c.checked} finishers, left unofficial for a person to check`;
         c.problems.slice(0, 15).forEach(p => log('  ' + p));
-        if (!c.checked) log('  first rows as read: ' + JSON.stringify(rows.slice(0, 2).map(r => r.cells)));
       }
+      if (!done) log('official: ' + why);
     } catch (e) { log(`official: ${race.id}: ${e.message}`); }
   }
   if (changed) writeFileSync(file, text);

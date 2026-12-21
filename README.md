@@ -20,11 +20,11 @@ Tap **+ Add a race**, paste the live-timing link, open the results data, copy it
 
 ## Before each race weekend
 
-1. Make sure the races are in: live-timing race numbers in `live.txt`, or start lists in `races.txt` with `placeholder=1` (their numbers get found on race day).
-2. On each race morning, before the first start: **Actions** tab › **Live timing** › **Run workflow** › **Run workflow**. It works from a phone browser. Any time that morning is fine: once it sees today's races (posted on live-timing or waiting as start lists), it waits for the start by itself. If the run stops within seconds, it found nothing for today in `live.txt` or `races.txt`.
-3. During the day, check that **Live timing** shows a run in progress (a yellow dot).
+Nothing to do. Every run, the bot reads FIS's calendar (`relay/calendar.mjs`) and adds each FIS race in the next 10 days at an Alberta or BC venue to `races.txt` as an expected race, with its FIS race id, codex and level. Training runs, World Cups and children's races are left out. To follow another hill, add FIS's name for it to `VENUES` in `relay/calendar.mjs`.
 
-Live updates only work for races on live-timing.com (Split Second timing). Races timed with Vola or shown on FIS live results can still be added afterwards from their official results.
+On race day the bot finds each expected race on live timing by date, event, women/men and hill (two slaloms on one day need two finds), and the rest of its event takes live timing's name so the site keeps it together. When a race is done, its results go into `races.txt` in its place, and follow live timing's corrections until it's official. A race that never shows up on live timing (Vola, FIS live) is built from FIS's official results instead.
+
+A Claude scheduled task starts the bot every morning at about 6:50 AM Alberta time. If it ever doesn't: **Actions** tab › **Live timing** › **Run workflow**, from a phone browser too.
 
 ## Live updates on race day
 

@@ -24,6 +24,8 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, unlinkSync } from '
 import { execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { checkOfficial, importListed } from './official.mjs';
+import { syncCalendar } from './calendar.mjs';
+import { sameSlot as slotMatch, pair, unify, settle } from './settle.mjs';
 
 const RP = createRequire(import.meta.url)('../calc.js');
 const MIN = 60000;
@@ -48,8 +50,7 @@ const idsIn = text => [...new Set(text.split(/\r?\n/).map(l => l.replace(/#.*/, 
 const sh = c => execSync(c, { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
 const today = () => process.env.TODAY || new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const up = s => String(s || '').toUpperCase().trim();
-const sameSlot = (a, b) => RP.raceDate(a).key === RP.raceDate(b).key && up(a.gender) === up(b.gender)
-  && RP.disc(a.event).code === RP.disc(b.event).code && (up(a.resort) === up(b.resort) || up(a.name) === up(b.name));
+const sameSlot = slotMatch;   // date, event, women/men and hill (relay/settle.mjs)
 const body = t => t.slice(t.indexOf('|') + 1);     // the feed without its first token, which is just the server clock
 
 // One race's results feed; GONE if live timing says there's no race with that number; null if it didn't answer.
@@ -98,15 +99,18 @@ function writeIndex() {
 }
 
 mkdirSync('feeds', { recursive: true });
+// The FIS calendar's coming races go into races.txt first (relay/calendar.mjs), so they're expected today.
+let startChanged = false;
+try { startChanged = await syncCalendar(log); } catch (e) { log('calendar check failed: ' + e.message); }
 const placeholders = RP.parseSeed(read('races.txt')).filter(r => r.placeholder);
 let watch = idsIn(read('live.txt')), index = idsIn(read('feeds/index.txt'));
 let probeFrom = parseInt(read('feeds/probe.txt', '0'), 10) || 0;
 const known = {}, lastBody = {}, lastSaved = {}, gone = {}, lost = [];
 for (const id of index) { const t = read(`feeds/${id}.txt`); if (t) { known[id] = RP.parseLiveTiming(t); lastBody[id] = body(t.trim()); } }
-let dirty = false, lastPublish = 0, lastProbe = 0;
+let dirty = startChanged, lastPublish = 0, lastProbe = 0;
 
 // Today's races still to find: start lists loaded ahead (placeholders) and races live timing deleted and re-made
-const pending = () => [...placeholders, ...lost].filter(p => RP.raceDate(p).key === today() && !Object.values(known).some(r => sameSlot(r, p)));
+const pending = () => pair([...placeholders, ...lost].filter(p => RP.raceDate(p).key === today()), Object.values(known)).open;   // each find stands for one race
 
 async function probe() {
   const want = pending();
@@ -152,7 +156,11 @@ async function pull() {
     if (b !== lastBody[id] || (RUNNING.includes(r.state) && Date.now() - (lastSaved[id] || 0) >= REFRESH)) {
       writeFileSync(`feeds/${id}.txt`, t + '\n');
       lastBody[id] = b; lastSaved[id] = Date.now(); dirty = true;
-      if (!index.includes(id)) { index.push(id); writeIndex(); }
+      if (!index.includes(id)) {
+        index.push(id); writeIndex();
+        const p = pair(placeholders, Object.values(known)).pairs.get(id), t0 = read('races.txt'), t1 = unify(t0, p, r);
+        if (t1 !== t0) { writeFileSync('races.txt', t1); log(`race ${id}: its event's other races now go by "${r.name}"`); }
+      }
       log(`race ${id}: saved, ${r.state}, ${r.racers.filter(x => x.r1.t != null).length} run-1 times, ${r.racers.filter(x => x.r2.t > 0).length} run-2 times`);
     }
   }
@@ -173,6 +181,19 @@ async function publish(force) {
   } catch (e) { log('publish failed, trying again next time: ' + String(e.stderr || e.message).trim()); }
 }
 
+// A finished race goes into races.txt in place of its expected race, and its saved results follow live timing's
+// corrections until it's official (relay/settle.mjs). That's what the official check compares with FIS.
+function settleDone() {
+  const t0 = read('races.txt'), { pairs } = pair(placeholders, Object.values(known));
+  let t = t0;
+  for (const r of Object.values(known)) {
+    if (r.state !== 'done') continue;
+    const p = pairs.get(r.id), twins = !!p && placeholders.some(q => q.id !== p.id && sameSlot(q, p));
+    t = settle(t, r, p, twins);
+  }
+  if (t !== t0) { writeFileSync('races.txt', t); dirty = true; log('saved finished results into races.txt'); }
+}
+
 // A race finished on an earlier day needs no more watching: take it off live.txt (its saved results stay).
 function retire() {
   const old = watch.filter(id => known[id] && known[id].state === 'done' && RP.raceDate(known[id]).key < today());
@@ -190,6 +211,7 @@ while (Date.now() - t0 < RUN_FOR) {
   watch = [...new Set([...watch, ...idsIn(read('live.txt'))])];
   if (Date.now() - lastProbe >= PROBE_EVERY) { lastProbe = Date.now(); await probe(); }
   await pull();
+  settleDone();
   retire();
   await publish(false);
   const waiting = watch.some(id => known[id] && WAITING.includes(known[id].state));

@@ -1,0 +1,71 @@
+// Pairing live-timing races with the races expected from the FIS calendar, and saving finished ones.
+// Pure text-in, text-out helpers for relay/live.mjs, kept separate so they can be tested on their own.
+
+import { createRequire } from 'node:module';
+const RP = createRequire(import.meta.url)('../calc.js');
+
+const up = s => String(s || '').toUpperCase().trim();
+const STOP = new Set(['MOUNTAIN', 'MOUNT', 'MT', 'RESORT', 'SKI', 'AREA', 'CLUB', 'HILL', 'THE', 'OF', 'AND', 'VILLAGE', 'BASIN', 'CAN']);
+const words = s => up(s).replace(/\(.*?\)/g, ' ').replace(/[^A-Z ]/g, ' ').split(/\s+/).filter(w => w && !STOP.has(w));
+
+// Same hill: FIS says "Panorama", live timing says "PANORAMA MOUNTAIN RESORT".
+export function sameVenue(a, b) {
+  const wa = words(a.resort), wb = words(b.resort);
+  if (!wa.length || !wb.length) return false;
+  const inB = new Set([...wb, ...words(b.name)]), inA = new Set([...wa, ...words(a.name)]);
+  return wa.every(w => inB.has(w)) || wb.every(w => inA.has(w));
+}
+export const sameSlot = (a, b) => RP.raceDate(a).key === RP.raceDate(b).key && up(a.gender) === up(b.gender)
+  && RP.disc(a.event).code === RP.disc(b.event).code && (up(a.resort) === up(b.resort) || up(a.name) === up(b.name) || sameVenue(a, b));
+
+// Pair each found race with one expected race of its slot: two slaloms on the same day need two finds.
+export function pair(expected, found) {
+  const pairs = new Map(), used = new Set();
+  for (const r of [...found].sort((x, y) => String(x.id).localeCompare(String(y.id)))) {
+    const p = expected.find(p => !used.has(p.id) && sameSlot(r, p));
+    if (p) { used.add(p.id); pairs.set(r.id, p); }
+  }
+  return { pairs, open: expected.filter(p => !used.has(p.id)) };
+}
+
+// races.txt blocks
+export function blockOf(text, id) {
+  const start = text.indexOf(`@race ${id}\n`);
+  if (start < 0) return null;
+  const next = text.indexOf('\n@race ', start + 1), end = next < 0 ? text.length : next + 1;
+  return { start, end, body: text.slice(start, end) };
+}
+const setField = (body, key, val) => new RegExp(`^${key}=.*$`, 'm').test(body) ? body.replace(new RegExp(`^${key}=.*$`, 'm'), `${key}=${val}`) : body.replace(/^(@race [^\n]*\n)/, `$1${key}=${val}\n`);
+
+// Once a race is found, the rest of its FIS event takes live timing's name and hill, so the site keeps it together.
+export function unify(text, p, race) {
+  if (!p || !p.fisevent || !race.name) return text;
+  for (const r of RP.parseSeed(text).filter(r => r.placeholder && r.fisevent === p.fisevent && (r.name !== race.name || r.resort !== race.resort))) {
+    const b = blockOf(text, r.id);
+    text = text.slice(0, b.start) + setField(setField(b.body, 'name', race.name), 'resort', race.resort) + text.slice(b.end);
+  }
+  return text;
+}
+
+const T = h => h == null ? '' : RP.fmtTime(h);
+const runStr = r => r.t != null ? T(r.t) : (r.s || '');
+function lines(race) {
+  return race.racers.map(r => [r.bib, r.name, r.nat, r.club, r.cls, r.fp == null ? 99999 : r.fp, runStr(r.r1), runStr(r.r2)].concat(r.tt != null ? [T(r.tt)] : []).join('|'));
+}
+
+// A finished race goes into races.txt in place of its expected race (or refreshes its saved results while still
+// unofficial, in case live timing corrects something). FIS ids carry over unless the slot had twins.
+export function settle(text, race, p, twins) {
+  const own = blockOf(text, race.id);
+  if (own) {
+    if (!/^status=unofficial$/m.test(own.body)) return text;
+    const head = own.body.split('\n').filter(l => l && !l.includes('|')).join('\n');
+    return text.slice(0, own.start) + head + '\n' + lines(race).join('\n') + '\n' + text.slice(own.end);
+  }
+  const ph = p && blockOf(text, p.id);
+  if (!ph) return text;
+  const keep = ['fisevent', 'level', 'category'].concat(twins ? [] : ['codex', 'fis']).filter(k => p[k]).map(k => `${k}=${p[k]}`);
+  const head = [`@race ${race.id}`, `name=${race.name}`, `event=${race.event}`, `gender=${race.gender}`, `resort=${race.resort}`,
+    `region=${race.region || p.region || ''}`, `start=${race.start || p.start}`, 'status=unofficial', ...keep];
+  return text.slice(0, ph.start) + head.join('\n') + '\n' + lines(race).join('\n') + '\n' + text.slice(ph.end);
+}

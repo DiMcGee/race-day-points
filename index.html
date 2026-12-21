@@ -548,7 +548,7 @@ function groups(){
   list.forEach(g => { g.races.sort((a, b) => sortKey(a).localeCompare(sortKey(b))); g.last = sortKey(g.races[g.races.length - 1]); });
   return list.sort((a, b) => b.last.localeCompare(a.last));
 }
-const levelFor = r => RP.LEVELS.find(l => l.id === S.levels[skey(r)]) || RP.LEVELS[0];
+const levelFor = r => RP.LEVELS.find(l => l.id === S.levels[skey(r)]) || RP.LEVELS.find(l => l.id === r.level) || RP.LEVELS[0];   // your pick, else the race's own level (from the FIS calendar)
 function res(r){ const lv = levelFor(r), k = r.id + '|' + lv.id; if (!cache.has(k)) cache.set(k, RP.compute(r, lv)); return cache.get(k); }
 function dateRange(g){
   const a = RP.raceDate(g.races[0]), b = RP.raceDate(g.races[g.races.length - 1]);
