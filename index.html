@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Race Day Points</title>
+<meta name="claude:search" content="A phone-first ski racing points calculator styled like a timing board. Pick a series, women or men, and a race day to see every racer's FIS score for that race and the race penalty. Tap a racer for a scorecard that explains the score and projects their next FIS points list using the FIS averaging rules. During a race it scores racers still to run 2 at the pace so far and shows the run 2 time each one needs to pull their list down. A series tab compares FIS scores across days, with optional cup points, and a paste box adds new live-timing races.">
+<meta name="description" content="FIS scores, race penalties and next-list estimates for ski racers, live during the race.">
+<meta name="author" content="Mama McGee">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="icon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b2f5c">
+<meta name="apple-mobile-web-app-title" content="Race Points">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Race Day Points">
+<meta property="og:description" content="FIS scores, race penalties and next-list estimates for ski racers.">
+<meta property="og:image" content="https://dimcgee.github.io/race-day-points/og.png">
+<meta property="og:url" content="https://dimcgee.github.io/race-day-points/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#08121f);--ink:light-dark(#0c1b2e,#e6eef7);--mute:light-dark(#566577,#93a4b8);--line:light-dark(#e2e7ee,#1c2c42);--card:light-dark(#fff,#0d1a2c);--tint:light-dark(#f3f6fa,#0f1f33);--board:light-dark(#0b2f5c,#0e2848);--red:#d8262f;--blue:light-dark(#1557c0,#6ea2ff);--home:light-dark(#fff3f3,#2a1622);--soft:#cfe0ff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+body.lock{overflow:hidden}
+h1,h2,h3,.num{font-family:"Barlow Condensed",Barlow,sans-serif}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+.wrap{max-width:980px;margin:0 auto;padding:0 16px}
+.scroll{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:2px}.scroll>*{flex:none;scroll-snap-align:start}.scroll::-webkit-scrollbar{display:none}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.f{display:grid;gap:4px;font-size:14px;font-weight:600;color:var(--mute)}
+select,input[type=search],input[type=text],textarea{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.flag{display:inline-block;width:11px;height:9px;background:var(--red);margin-right:6px;vertical-align:1px}.flag.f1{background:var(--blue)}
+.note{font-size:14px;color:var(--mute)}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600;cursor:pointer;text-decoration:none;color:inherit}
+.btn.primary{background:var(--red);border-color:var(--red);color:#fff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="band">
+<style>
+.band{background:var(--board);color:#fff;position:relative;overflow:hidden}
+.band .wrap{position:relative;padding-top:16px;padding-bottom:18px}
+.gates{position:absolute;right:0;top:0;width:min(40%,360px);height:210px;pointer-events:none}
+.eyebrow{margin:0;font-weight:600;font-size:15px;color:var(--soft)}
+.band h1{margin:2px 0 4px;font-size:clamp(32px,8.5vw,50px);line-height:1.02;font-weight:700;max-width:74%}
+.meta{margin:0 0 12px;color:var(--soft);font-size:15px;max-width:74%}
+#navRow{margin-top:10px;align-items:center}
+#dayRow{display:contents}
+#dayRow>*{flex:none;scroll-snap-align:start}
+.pill{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.38);background:transparent;color:#fff;font-weight:600;cursor:pointer;white-space:nowrap}
+.pill span{font-weight:500;opacity:.75;margin-left:4px}
+.pill[aria-pressed=true]{background:#fff;color:var(--board);border-color:#fff}
+.pill.add{border-style:dashed}
+.seg{display:inline-flex;gap:2px;padding:3px;border-radius:999px;border:1px solid rgba(255,255,255,.38)}
+.seg button{min-height:40px;padding:0 20px;border:0;border-radius:999px;background:none;color:#fff;font-weight:600;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--red)}
+.board{display:grid;grid-template-columns:fit-content(55%) minmax(0,1fr);gap:6px 20px;margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.22)}
+.board .k{display:block;font-size:13px;color:var(--soft)}
+.board .v{display:block;font:700 clamp(52px,15vw,84px)/.9 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.board .s{display:block;font-size:14px;color:var(--soft);margin-top:6px}
+.board .side{display:grid;gap:1px;align-content:start}
+.board .side b{font:600 19px/1.15 "Barlow Condensed",sans-serif;overflow-wrap:anywhere}
+.board .side .s{margin-top:0}
+.board .side .s+.k,.board .side b+.k{margin-top:8px}
+#liveRow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px 10px;margin-top:12px;font-size:14px;line-height:1.35;color:var(--soft)}
+#liveRow:empty{display:none}
+.lv{display:inline-flex;align-items:center;gap:6px;padding:1px 10px;border-radius:999px;background:var(--red);color:#fff;font:700 15px/1.6 "Barlow Condensed",sans-serif;letter-spacing:.06em}
+.lv::before{content:"";width:7px;height:7px;border-radius:50%;background:#fff;animation:blink 1.6s infinite}
+.lv.old{background:rgba(255,255,255,.2)}.lv.old::before{animation:none}
+@keyframes blink{50%{opacity:.25}}
+.pill .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-left:7px;vertical-align:1px;box-shadow:0 0 0 2px rgba(255,255,255,.7)}
+.upd{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.55);background:none;color:#fff;font-weight:600;cursor:pointer}
+@media(max-width:600px){.gates{opacity:.55}}
+</style>
+<svg class="gates" viewBox="0 0 200 230" preserveAspectRatio="xMaxYMin meet" aria-hidden="true">
+<path d="M10 230 L200 22 L200 230 Z" fill="#fff" opacity=".09"/>
+<path d="M70 230 L200 92 L200 230 Z" fill="#fff" opacity=".07"/>
+<path d="M192 30 C160 52 176 70 150 92 S120 120 118 140 S80 176 62 230" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1.5" stroke-dasharray="3 5"/>
+<g transform="translate(164 56) scale(.55)"><rect x="-1" y="-34" width="2" height="34" fill="#fff"/><rect x="21" y="-34" width="2" height="34" fill="#fff"/><rect x="0" y="-32" width="22" height="17" fill="#d8262f"/></g>
+<g transform="translate(130 100) scale(.72)"><rect x="-1" y="-34" width="2" height="34" fill="#fff"/><rect x="21" y="-34" width="2" height="34" fill="#fff"/><rect x="0" y="-32" width="22" height="17" fill="#3d86ff"/></g>
+<g transform="translate(110 150) scale(.88)"><rect x="-1" y="-34" width="2" height="34" fill="#fff"/><rect x="21" y="-34" width="2" height="34" fill="#fff"/><rect x="0" y="-32" width="22" height="17" fill="#d8262f"/></g>
+<g transform="translate(66 206) scale(1.05)"><rect x="-1" y="-34" width="2" height="34" fill="#fff"/><rect x="21" y="-34" width="2" height="34" fill="#fff"/><rect x="0" y="-32" width="22" height="17" fill="#3d86ff"/></g>
+</svg>
+<div class="wrap">
+<p class="eyebrow">Race Day Points</p>
+<h1 id="title">Loading results</h1>
+<p class="meta" id="meta"></p>
+<div class="scroll" id="seriesRow" aria-label="Series"></div>
+<div class="scroll" id="navRow"><div class="seg" id="genderSeg" aria-label="Women or men"></div><div id="dayRow" aria-label="Race day"></div></div>
+<div id="liveRow"></div>
+<div class="board" id="board"></div>
+</div>
+</header>
+
+<main class="wrap">
+<style>
+.card{margin-top:16px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.card summary{min-height:48px;padding:12px 16px;font-weight:600;cursor:pointer}
+.card .in{padding:0 16px 16px}
+.eq{margin:4px 0;font:600 22px/1.25 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.card h3{margin:18px 0 6px;font-size:19px}
+.card p{margin:8px 0}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:13px;font-weight:600;color:var(--mute)}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.sum td{font-weight:600;border-bottom:0}
+</style>
+<section class="card" id="clubCard">
+<style>
+#clubCard .in{padding:14px 16px}
+.club-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#clubCard h2{margin:0;font-size:24px;line-height:1.1}
+.clubsum{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 0;font-weight:600}
+.clubgrid{display:grid;grid-template-rows:repeat(3,auto);grid-auto-flow:column;grid-auto-columns:max-content;gap:8px;overflow-x:auto;padding:2px;margin-top:10px;scrollbar-width:none}
+.clubgrid::-webkit-scrollbar{display:none}
+.clubgrid .cbtn{white-space:nowrap}
+#clubLink{margin-top:12px}
+</style>
+<div class="in">
+<div class="club-head"><h2 id="clubTitle">Pick your club</h2><button type="button" class="x" id="clubToggle" hidden>Change</button></div>
+<p class="clubsum" id="clubSum" hidden></p>
+<p class="note" id="clubNote">Tap your club to flag its racers, then use My clubs to see just them. Pick more than one if you like.</p>
+<div class="clubgrid" id="homeRow" role="group" aria-labelledby="clubTitle"></div>
+<button type="button" class="btn" id="clubLink" hidden>Copy a link that opens with these clubs</button>
+<p class="note" id="clubMsg" role="status"></p>
+</div>
+</section>
+
+<details class="card" id="how">
+<summary>How this race's penalty is worked out</summary>
+<div class="in" id="howBody"></div>
+</details>
+
+<section class="card" id="seriesCtl" hidden>
+<style>
+#seriesCtl .in{display:grid;gap:12px;padding:16px}
+.seg2{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:999px;width:max-content;max-width:100%}
+.seg2 button{min-height:40px;padding:0 16px;border:0;border-radius:999px;background:none;font-weight:600;cursor:pointer}
+.seg2 button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+</style>
+<div class="in">
+<div class="seg2" id="discSeg" role="group" aria-label="Event" hidden></div>
+<div class="seg2" id="modeSeg" role="group" aria-label="Series scoring">
+<button type="button" data-smode="fis">FIS scores</button><button type="button" data-smode="cup">Cup points</button>
+</div>
+<p class="note" id="modeNote"></p>
+<div id="cupCtl">
+<label class="f" for="scale">Points per place
+<select id="scale"><option value="wc">World Cup scale (100, 80, 60, 50, 45 ... 1)</option><option value="custom">My series' own scale</option></select></label>
+<label class="f" for="custom" id="customWrap" hidden>Points for 1st, 2nd, 3rd and on, separated by commas
+<input type="text" id="custom" inputmode="numeric" placeholder="100, 80, 60, 50, 45, 40"></label>
+<div class="seg2" id="placeSeg" role="group" aria-label="Place by" style="margin-top:12px">
+<button type="button" data-place="0">Overall place</button><button type="button" data-place="1">Place in class</button>
+</div>
+</div>
+</div>
+</section>
+
+<section id="filters">
+<style>
+#filters{display:grid;gap:10px;padding:18px 0 6px}
+.frow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,150px);gap:8px}
+.cbtn{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:600;cursor:pointer}
+.cbtn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.count{margin:0;font-size:14px;color:var(--mute)}
+.count a{color:inherit}
+.badge{display:inline-block;padding:1px 8px;border-radius:6px;font-size:12px;font-weight:600;vertical-align:2px;background:var(--line);color:var(--ink)}
+.badge.ok{background:var(--blue);color:#fff}
+.badge.live{background:var(--red);color:#fff}
+</style>
+<div class="frow">
+<input type="search" id="q" placeholder="Find a racer, bib or club" aria-label="Find a racer">
+<select id="club" aria-label="Club"></select>
+</div>
+<div class="scroll" id="clsRow" aria-label="Show"></div>
+<p class="count" id="count"></p>
+</section>
+
+<style>
+.list{list-style:none;margin:0;padding:0}
+.row{display:grid;grid-template-columns:54px minmax(0,1fr) auto;gap:2px 12px;padding:12px 8px;border-bottom:1px solid var(--line);cursor:pointer}
+.row:hover{background:var(--tint)}
+.row.home{background:var(--home);border-radius:10px}
+.rk b{display:block;font:700 30px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.rk small{display:block;font-size:13px;color:var(--mute);margin-top:3px}
+.row.out .rk b,.row.wait .rk b{font-size:19px;color:var(--mute)}
+.row.proj{background-image:linear-gradient(90deg,var(--red) 3px,transparent 3px)}
+.est::before{content:"≈";font-weight:600;margin-right:1px}
+.who b{display:block;font-weight:600;line-height:1.3}
+.who span{display:block;font-size:14px;color:var(--mute)}
+.pts{text-align:right}
+.pts b{display:block;font:700 28px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.pts small{display:block;font-size:13px;color:var(--mute);white-space:nowrap}
+.pts small.nx{color:var(--blue);font-weight:600}
+.chip{display:inline-block;margin:5px 0 2px;padding:1px 9px;border-radius:999px;background:var(--line);font-size:13px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.chip.up{background:var(--blue);color:#fff}
+.days{display:flex!important;flex-wrap:wrap;gap:4px 6px;margin-top:4px}
+.days i{font-style:normal;font-size:13px;padding:1px 8px;border-radius:6px;background:var(--line);color:var(--ink)}
+.empty{padding:28px 8px;color:var(--mute);cursor:default}
+</style>
+<ol class="list" id="rows"></ol>
+
+<section class="card" id="add" hidden>
+<style>
+#add .in{padding:16px}
+#add h2{margin:0 0 6px;font-size:28px}
+.steps{margin:0;padding-left:22px;display:grid;gap:14px}
+.saved{list-style:none;padding:0;margin:8px 0 0}
+.saved li{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.saved button{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:none;cursor:pointer}
+#addMsg{font-weight:600}
+</style>
+<div class="in">
+<h2>Add a race</h2>
+<ol class="steps">
+<li><label class="f" for="raceUrl">Paste the live-timing link or race number
+<input type="text" id="raceUrl" inputmode="url" placeholder="live-timing.com/race2.php?r=309795"></label>
+<button type="button" class="btn primary" id="fetchBtn" style="margin-top:8px" hidden>Get results</button>
+<p class="note" id="fetchNote" hidden>If Get results can't reach live timing, use the next two steps.</p></li>
+<li><a class="btn" id="rawLink" href="#" target="_blank" rel="noopener" hidden>Open the results data</a>
+<span id="rawHint">On the results data page, press and hold the text, choose Select All, then Copy.</span></li>
+<li><label class="f" for="raw">Paste it here
+<textarea id="raw" rows="4" placeholder="1=1=...|hN=U=RACE NAME|..."></textarea></label>
+<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"><button type="button" class="btn primary" id="addBtn">Add race</button><button type="button" class="btn" id="pasteBtn" hidden>Paste and add</button></div>
+<p id="addMsg" role="status"></p></li>
+</ol>
+<p class="note">Works during a race too. Paste again any time for the latest, and the race updates in place.</p>
+<p class="note" id="claudeNote" hidden>Or send the link to Claude in chat and the race gets added for you.</p>
+<div id="savedWrap"></div>
+</div>
+</section>
+
+<details class="card" id="lists">
+<summary>How a race score becomes a FIS list</summary>
+<div class="in">
+<p>Every finish earns a score in FIS points. Lower is better. The score is race points (how far behind the winner) plus the race penalty (how strong the field was).</p>
+<p>A racer's FIS list in GS or SL is the average of their best 3 scores this season. Speed events use the best 2.</p>
+<p>Not enough results yet? Racers with base list points from last season keep them until 3 results average better. Racers without base list points, usually first-year FIS racers, get 20% added twice with one result and 20% once with two.</p>
+<p>A DNF or DSQ doesn't count against the list.</p>
+<p>FIS updates the list every week. Races up to Sunday land on the list published Tuesday, which is used for races from Thursday.</p>
+<p class="note">Base list points show a * on the racer's FIS page.</p>
+</div>
+</details>
+</main>
+
+<footer class="foot">
+<style>
+.foot{margin-top:28px;padding:22px 0 36px;border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
+.foot .wrap{display:grid;gap:12px}
+.foot p{margin:0;max-width:70ch}
+.made{font-size:16px;color:var(--ink)}
+.made b{font-family:"Barlow Condensed",sans-serif;font-size:20px;font-weight:700}
+</style>
+<div class="wrap">
+<p class="made"><b>Made by Mama McGee</b> for racers, parents and anyone who's ever been asked “what did I score?” and didn't know how to answer.</p>
+<p>Times and list points come from live-timing.com until FIS posts the official results. The penalty follows the FIS Alpine Points Rules 2026/27, and the scores here match FIS's official results for both Dec 19 races. Next-list numbers are estimates until FIS publishes the list.</p>
+<p>During a race, scores marked ≈ are estimates. Racers still to run 2 are scored as if run 2 matches run 1, then at the run-2 pace once three racers have finished both runs. The penalty and the leader's time can still change until the last racer is down.</p>
+<details class="card" id="relayCard" hidden>
+<summary>Live updates on race day</summary>
+<div class="in">
+<p>Live timing doesn't let other websites read its results. A small relay fixes that: with one set, live races refresh here every 30 seconds.</p>
+<label class="f" for="relayUrl">Relay link
+<input type="text" id="relayUrl" inputmode="url" placeholder="https://script.google.com/macros/s/.../exec"></label>
+<button type="button" class="btn" id="relaySave" style="margin-top:8px">Save</button>
+<p class="note" id="relayMsg" role="status"></p>
+</div>
+</details>
+<p id="dbNote"></p>
+</div>
+</footer>
+
+<div class="sheet" id="sheet" hidden>
+<style>
+.sheet{position:fixed;inset:0;z-index:20;display:grid;align-items:end;justify-items:center}
+.scrim{position:absolute;inset:0;background:rgba(6,14,26,.55)}
+.panel{position:relative;width:min(640px,100%);max-height:92vh;overflow:auto;background:var(--bg);border-radius:18px 18px 0 0;padding:16px 16px 28px;box-shadow:0 -10px 40px rgba(0,0,0,.3)}
+@media(min-width:700px){.sheet{align-items:center}.panel{border-radius:18px}}
+.sh-top{display:flex;justify-content:space-between;gap:12px;align-items:start}
+.sh-top h2{margin:0;font-size:32px;line-height:1.05}
+.sh-top p{margin:4px 0 0;color:var(--mute);font-size:15px}
+.x{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:none;font-weight:600;cursor:pointer;flex:none}
+.when{margin:12px 0 0;font-size:14px;font-weight:600;color:var(--mute)}
+.sc{margin-top:12px;padding:14px;border-radius:14px;background:var(--tint)}
+.sc>.k{display:block;font-size:14px;font-weight:600;color:var(--mute)}
+.big{font:700 58px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;margin:4px 0 2px}
+.big .badge{display:block;width:max-content;font:600 12px/1.6 Barlow,sans-serif;margin-top:6px}
+.sum3{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);gap:6px;align-items:center;margin:10px 0}
+.sum3 div{background:var(--bg);border-radius:10px;padding:8px;text-align:center}
+.sum3 b{display:block;font:700 22px/1.1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.sum3 span{display:block;font-size:12px;color:var(--mute)}
+.sum3 i{font-style:normal;font-weight:700;color:var(--mute)}
+.lr{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:end;margin:8px 0}
+.lr span{display:block;font-size:13px;color:var(--mute)}
+.lr b{display:block;font:700 40px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.lr .to b{color:var(--blue)}
+.lr .ar{font:700 28px/1 "Barlow Condensed",sans-serif;color:var(--mute);padding-bottom:6px}
+.sc p{margin:8px 0}
+.sc table{margin-top:8px;background:var(--bg);border-radius:10px}
+.goal{font-weight:600}
+.goalbox{margin-top:10px;padding:12px 14px;border-radius:12px;background:var(--bg);border-left:4px solid var(--red)}
+.goalbox b.t{display:block;font:700 34px/1.05 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;margin:2px 0}
+.goalbox p{margin:4px 0}
+.goalbox .k{display:block;font-size:14px;font-weight:600;color:var(--mute)}
+.ok-line{color:var(--blue);font-size:14px;font-weight:600}
+.warn-line{color:var(--red);font-size:14px;font-weight:600}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.recform{display:grid;gap:10px;margin-top:10px}
+</style>
+<div class="scrim" data-close="1"></div>
+<div class="panel" id="panel" role="dialog" aria-modal="true" aria-labelledby="shName" tabindex="-1"></div>
+</div>
+
+<script src="calc.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const P = RP.fmtPts, T = RP.fmtTime;
+const MONS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const ord = n => { const s = ['th','st','nd','rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
+const title = s => String(s || '').toLowerCase().replace(/(^|[\s(-])([a-z])/g, (m, a, b) => a + b.toUpperCase());
+const first = n => { const p = String(n || '').split(','); return title((p[1] || p[0]).trim()); };
+const place = s => title(s).replace(/\s+(Mountain Resort|Ski Resort|Ski Area|Resort)$/i, '');
+const an = D => /^(SL|SG|AC)$/.test(D) ? 'an' : 'a';
+const short = key => { const t = RP.dayT(key); if (!isFinite(t)) return key || ''; const d = new Date(t); return MONS[d.getUTCMonth()] + ' ' + d.getUTCDate(); };
+const PREF = 'rdp.prefs.v1', LOCAL = 'rdp.races.v1', LOCALA = 'rdp.athletes.v1';
+// Relay that passes live-timing results through to this page (live timing blocks other sites).
+// Set it here for everyone, or per phone under "Live updates on race day".
+const RELAY = '';
+const inArtifact = !!(window.claude && window.claude.use);
+const S = { series:'', gender:'', day:'', q:'', cls:'', club:'', smode:'fis', sdisc:'', scale:'wc', custom:'', byClass:false, levels:{}, homes:[], clubOpen:false, relay:'', add:false, url:'', raw:'', open:null };
+const relayUrl = () => inArtifact ? '' : (RELAY || S.relay || '').trim();
+const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const feedUrl = id => `https://www.live-timing.com/includes/aj_race.php?r=${encodeURIComponent(id)}&&m=1&u=0`;
+let seed = [], added = [], seedAth = {}, dbAth = {}, db = null, loaded = false, exportRows = [], lastFocus = null;
+const cache = new Map();
+const rkey = r => String(r.name || '').toUpperCase().replace(/\s+/g, ' ').trim() + '|' + (r.nat || '');
+const slug = k => k.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const flagOf = c => { const i = S.homes.indexOf(c); return i < 0 ? '' : `<i class="flag${i % 2 ? ' f1' : ''}" title="${esc(c)}"></i>`; };
+const clubOk = c => !S.club || (S.club === '__mine' ? S.homes.includes(c) : c === S.club);
+
+function loadPrefs(){ try { return JSON.parse(localStorage.getItem(PREF)) || {}; } catch (e) { return {}; } }
+function savePrefs(){ try { const { q, add, url, raw, open, clubOpen, ...p } = S; localStorage.setItem(PREF, JSON.stringify(p)); } catch (e) {} }
+function loadList(key){ try { return JSON.parse(localStorage.getItem(key)) || []; } catch (e) { return []; } }
+function saveList(key, doc, idField){ try { const l = loadList(key).filter(d => d[idField] !== doc[idField]); if (!doc.gone) l.push(doc); localStorage.setItem(key, JSON.stringify(l)); } catch (e) {} }
+
+const runStr = r => r.t != null ? T(r.t) : r.s;
+const isLive = r => !!r && ['pre', 'run1', 'between', 'run2'].includes(r.state);
+function toDoc(race){
+  return { id: race.id, name: race.name || '', event: race.event || '', gender: race.gender || '', resort: race.resort || '', region: race.region || '', start: race.start || '', runs: race.runs || 2,
+    status: isLive(race) ? 'live' : 'unofficial', state: race.state || 'done', srv: race.srv || 0, updated: race.updated || 0,
+    lines: race.racers.map(r => [r.bib, r.name, r.nat, r.club, r.cls, r.fp == null ? 99999 : r.fp, runStr(r.r1), runStr(r.r2), r.tt != null ? T(r.tt) : ''].join('|')).join('\n'),
+    added: new Date().toISOString() };
+}
+function fromDoc(d){
+  if (!d || !d.id || !d.lines) return null;
+  const head = ['name','event','gender','resort','region','start','status','fis'].map(k => k + '=' + String(d[k] || '').replace(/\n/g, ' ')).join('\n');
+  const r = RP.parseSeed('@race ' + d.id + '\n' + head + '\n' + d.lines)[0];
+  if (r) { r.runs = d.runs || 2; r.source = 'added'; r.state = d.state || 'done'; r.srv = +d.srv || 0; r.updated = +d.updated || 0; r.added = d.added; }
+  return r;
+}
+
+// A race added here replaces the built-in copy, unless the built-in one is already official on FIS.
+function races(){
+  const mine = new Map(added.map(r => [r.id, r]));
+  return seed.map(r => r.status !== 'official' && mine.has(r.id) ? mine.get(r.id) : r)
+    .concat(added.filter(r => !seed.some(s => s.id === r.id)));
+}
+const skey = r => (r.name || 'Race').toUpperCase().trim() + '|' + (r.resort || '').toUpperCase().trim();
+const sortKey = r => { const d = RP.raceDate(r); const m = /(\d+):(\d+)\s*(AM|PM)/i.exec(r.start || ''); const h = m ? (+m[1] % 12 + (/p/i.test(m[3]) ? 12 : 0)) * 60 + +m[2] : 0; return d.key + String(h).padStart(5, '0'); };
+function groups(){
+  const m = new Map();
+  races().forEach(r => { const k = skey(r); if (!m.has(k)) m.set(k, { key:k, name:r.name || 'Race', resort:r.resort || '', races:[] }); m.get(k).races.push(r); });
+  const list = [...m.values()];
+  list.forEach(g => { g.races.sort((a, b) => sortKey(a).localeCompare(sortKey(b))); g.last = sortKey(g.races[g.races.length - 1]); });
+  return list.sort((a, b) => b.last.localeCompare(a.last));
+}
+const levelFor = r => RP.LEVELS.find(l => l.id === S.levels[skey(r)]) || RP.LEVELS[0];
+function res(r){ const lv = levelFor(r), k = r.id + '|' + lv.id; if (!cache.has(k)) cache.set(k, RP.compute(r, lv)); return cache.get(k); }
+function dateRange(g){
+  const a = RP.raceDate(g.races[0]), b = RP.raceDate(g.races[g.races.length - 1]);
+  if (a.key === b.key) return a.short;
+  const [am, ad] = a.short.split(' '), [bm, bd] = b.short.split(' ');
+  return am === bm ? am + ' ' + ad + '-' + bd : a.short + ' to ' + b.short;
+}
+function scale(){
+  if (S.scale !== 'custom') return RP.WC_SCALE;
+  const l = String(S.custom).split(/[\s,;]+/).map(Number).filter(n => isFinite(n) && n >= 0);
+  return l.length ? l : RP.WC_SCALE;
+}
+const match = (...f) => { const q = S.q.trim().toLowerCase(); return !q || f.some(x => String(x || '').toLowerCase().includes(q)); };
+function setOptions(sel, opts, value){
+  const html = opts.map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('');
+  if (sel.dataset.h !== html) { sel.innerHTML = html; sel.dataset.h = html; }
+  sel.value = value;
+}
+
+// ---- racer records and next-list estimates ----
+const athlete = k => dbAth[k] || seedAth[k] || null;
+const blOf = (rec, D) => rec && rec.bl && Object.prototype.hasOwnProperty.call(rec.bl, D) ? rec.bl[D] : undefined;
+function history(k, D, rec, upTo){
+  const out = [];
+  ((rec && rec.results) || []).forEach(x => { if (x[1] === D && x[2] != null) out.push({ date: x[0] || '', pts: x[2], place: x[3] || '', src: x[3] === 'Added' ? 'added' : 'fis' }); });
+  races().forEach(rc => {
+    if (RP.disc(rc.event).code !== D) return;
+    const rr = res(rc).rows.find(x => rkey(x) === k);
+    if (!rr || rr.result == null) return;
+    const date = RP.raceDate(rc).key;
+    const m = out.find(o => o.date === date && o.pts === rr.result);
+    if (m) m.raceId = rc.id;
+    else out.push({ date, pts: rr.result, place: place(rc.resort), src: rr.projected ? 'live' : rc.status === 'official' ? 'fis' : 'timing', raceId: rc.id });
+  });
+  return out.filter(o => (!o.date || !upTo || o.date <= upTo) && (!o.date || !upTo || o.date >= RP.seasonStart(upTo)))
+    .sort((a, b) => (a.date || '0').localeCompare(b.date || '0'));
+}
+function outlook(k, D, dateKey){
+  const rec = athlete(k); if (!rec) return null;
+  const nextL = RP.listForResult(dateKey), curL = RP.listValidOn(dateKey);
+  const bl = blOf(rec, D);
+  const after = history(k, D, rec, nextL ? nextL.until : dateKey);
+  const before = curL ? history(k, D, rec, curL.until) : [];
+  return { rec, bl, nextL, curL, after, before, pNext: RP.project(D, bl, after), pNow: RP.project(D, bl, before) };
+}
+
+function render(){
+  if (!loaded) return;
+  const gs = groups();
+  if (!gs.length) { $('title').textContent = 'No races yet'; return; }
+  const g = gs.find(x => x.key === S.series) || gs[0]; S.series = g.key;
+  const genders = [...new Set(g.races.map(r => r.gender || 'Open'))].sort().reverse();
+  if (!genders.includes(S.gender)) S.gender = genders[0];
+  const gr = g.races.filter(r => (r.gender || 'Open') === S.gender);
+  if (S.day === 'series' && gr.length < 2) S.day = '';
+  if (S.day !== 'series' && !gr.some(r => r.id === S.day)) S.day = gr[gr.length - 1].id;
+
+  $('title').textContent = g.name;
+  $('meta').textContent = [title(g.resort), [...new Set(g.races.map(r => r.event))].join(' and '), dateRange(g)].filter(Boolean).join(' · ');
+  $('seriesRow').innerHTML = gs.map(x => `<button type="button" class="pill" data-series="${esc(x.key)}" aria-pressed="${x.key === g.key}">${esc(x.name)}</button>`).join('')
+    + `<button type="button" class="pill add" data-add="1" aria-pressed="${S.add}">+ Add a race</button>`;
+  $('genderSeg').hidden = genders.length < 2;
+  $('genderSeg').innerHTML = genders.map(x => `<button type="button" data-gender="${esc(x)}" aria-pressed="${x === S.gender}">${esc(x)}</button>`).join('');
+  $('dayRow').innerHTML = gr.map(r => `<button type="button" class="pill" data-day="${esc(r.id)}" aria-pressed="${S.day === r.id}">${esc(RP.raceDate(r).label)}<span>${esc(RP.disc(r.event).code)}</span>${res(r).live ? '<i class="dot" title="Live"></i>' : ''}</button>`).join('')
+    + (gr.length > 1 ? `<button type="button" class="pill" data-day="series" aria-pressed="${S.day === 'series'}">Series</button>` : '');
+
+  const allClubs = [...new Set(races().flatMap(r => r.racers.map(x => x.club)).filter(Boolean))]
+    .sort((a, b) => (S.homes.includes(b) - S.homes.includes(a)) || a.localeCompare(b));
+  renderClubs(allClubs.filter(c => c !== 'N/A'));
+
+  const sel = $('dayRow').querySelector('[aria-pressed="true"]'), nr = $('navRow');   // keep the chosen day in view
+  if (sel) { const a = sel.getBoundingClientRect(), b = nr.getBoundingClientRect(); if (a.right > b.right || a.left < b.left) nr.scrollLeft += a.left - b.left - 8; }
+  $('liveRow').innerHTML = '';
+  if (S.day === 'series') renderSeries(g, gr); else renderDay(g, gr.find(r => r.id === S.day));
+  renderAdd();
+  renderSheet();
+  savePrefs();
+}
+
+// Club picker: open until someone picks a club, then a one-line summary with Change
+function renderClubs(clubs){
+  const picked = S.homes.length > 0, open = !picked || S.clubOpen;
+  $('clubTitle').textContent = picked ? 'Your clubs' : 'Pick your club';
+  $('clubSum').hidden = !picked || open;
+  $('clubSum').innerHTML = S.homes.map(c => `<span>${flagOf(c)}${esc(c)}</span>`).join('');
+  $('clubToggle').hidden = !picked;
+  $('clubToggle').textContent = open ? 'Done' : 'Change';
+  $('clubToggle').setAttribute('aria-expanded', String(open));
+  $('clubNote').hidden = !open;
+  $('clubNote').textContent = picked ? 'Tap to add or remove a club.' : 'Tap your club to flag its racers, then use My clubs to see just them. Pick more than one if you like.';
+  $('homeRow').hidden = !open;
+  if (open) $('homeRow').innerHTML = clubs.slice().sort((a, b) => a.localeCompare(b))
+    .map(c => `<button type="button" class="cbtn" data-home="${esc(c)}" aria-pressed="${S.homes.includes(c)}">${flagOf(c)}${esc(c)}</button>`).join('');
+  $('clubLink').hidden = !open || !picked || inArtifact || !(navigator.clipboard && navigator.clipboard.writeText);
+  if (!open) $('clubMsg').textContent = '';
+}
+async function copyClubLink(){
+  const url = location.origin + location.pathname + '?club=' + S.homes.map(encodeURIComponent).join(',');
+  try { await navigator.clipboard.writeText(url); $('clubMsg').textContent = 'Link copied. Anyone who opens it starts with ' + (S.homes.length > 1 ? 'these clubs' : 'this club') + ' picked.'; }
+  catch (e) { $('clubMsg').textContent = url; }
+}
+
+function filtersFor(classes, clubs){
+  if (S.cls && !classes.includes(S.cls)) S.cls = '';
+  if (S.club && S.club !== '__mine' && !clubs.includes(S.club)) S.club = '';
+  if (S.club === '__mine' && !S.homes.length) S.club = '';
+  const mineChip = S.homes.length ? `<button type="button" class="cbtn" data-mine="1" aria-pressed="${S.club === '__mine'}">${S.homes.map(flagOf).join('')}My clubs</button>` : '';
+  $('clsRow').innerHTML = mineChip + [['', 'All classes']].concat(classes.map(c => [c, c])).map(c => `<button type="button" class="cbtn" data-cls="${esc(c[0])}" aria-pressed="${S.cls === c[0]}">${esc(c[1])}</button>`).join('');
+  const sorted = clubs.slice().sort((a, b) => (S.homes.includes(b) - S.homes.includes(a)) || a.localeCompare(b));
+  setOptions($('club'), [['', 'All clubs']].concat(S.homes.length ? [['__mine', 'My clubs']] : [], sorted.map(c => [c, c])), S.club);
+}
+
+// Where a live race stands, for the strip above the board
+function liveText(race, R){
+  const done1 = R.rows.filter(r => r.r1.t != null || (r.r1.s && r.r1.s !== 'DNS')).length;
+  const done2 = R.rows.filter(r => r.r2.t != null || (r.r2.s && r.r2.s !== 'DNS')).length;
+  return { pre: 'Start list is up', run1: `Run 1 · ${done1} down, ${R.waiting1} to go`, between: 'Between runs',
+    run2: `Run 2 · ${done2} down, ${R.waiting2} to go` }[R.state] || 'Live';
+}
+function liveStrip(race, R){
+  const at = race.srv || race.updated, stale = at ? Date.now() - at > 20 * 60000 : false;
+  const day = at && new Date(at).toDateString() !== new Date().toDateString() ? new Date(at).toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' : '';
+  const when = at ? 'as of ' + day + clock(at) : '';
+  const auto = relayUrl() && !stale ? ' · refreshes every 30 s' : '';
+  return `<span class="lv${stale ? ' old' : ''}">LIVE</span><span>${esc(liveText(race, R))}${when ? ' · ' + esc(when) : ''}${auto}</span>
+    <button type="button" class="upd" data-update="${esc(race.id)}">${relayUrl() ? 'Refresh now' : 'Update'}</button>`;
+}
+
+function renderDay(g, race){
+  const R = res(race), lv = levelFor(race), w = R.ranked ? R.rows[0] : null, live = R.live;
+  const dk = RP.raceDate(race).key, nextL = RP.listForResult(dk);
+  $('seriesCtl').hidden = true;
+  const clubs = [...new Set(R.rows.map(r => r.club).filter(Boolean))];
+  filtersFor(R.classes, clubs);
+  $('how').hidden = !w;
+  $('liveRow').innerHTML = live ? liveStrip(race, R) : '';
+  const lands = `<span class="k">Lands on</span><b>${nextL ? ord(nextL.n) + ' FIS list' : 'Next FIS list'}</b><span class="s">${nextL ? 'out ' + short(nextL.published) + ', used from ' + short(nextL.from) : ''}</span>`;
+  $('board').innerHTML = w
+    ? `<div><span class="k">${live ? 'Penalty so far' : 'Race penalty'}</span><span class="v">${P(R.applied)}</span>
+      <span class="s">${P(R.calc)}${R.adder ? ' + ' + P(R.adder) + ' adder' : ''}${R.minApplied ? ', raised to the ' + P(R.min) + ' minimum' : ' · min ' + P(R.min)}</span></div>
+      <div class="side"><span class="k">${live ? 'Leader' : 'Winner'}</span><b>${esc(w.name)}</b><span class="s">${w.projected ? '≈' : ''}${esc(T(w.est))}${live ? (w.projected ? ' if run 2 holds pace' : '') : ` · ${R.finishers} of ${R.starters} finished`}</span>
+      ${lands}</div>`
+    : `<div><span class="k">${live ? 'Penalty so far' : 'Race penalty'}</span><span class="v">-</span><span class="s">${live ? 'Starts with the first finishers' : 'Waiting for finishers'}</span></div><div class="side"><span class="k">${live ? 'On the start list' : 'Started'}</span><b>${live ? R.rows.length : R.starters}</b>${lands}</div>`;
+
+  if (w) {
+    const fpCell = r => r.fp == null ? `none (${R.disc.max}.00)` : (r.fp > R.maxH ? `${P(r.fp)} (${R.disc.max}.00)` : P(r.fp));
+    const rk = r => (r.projected ? '≈' : '') + ord(r.rank);
+    const fin = r => r.est != null ? rk(r) : r.wait1 ? 'to run' : (r.r1.t != null ? r.r2.s + ' run 2' : r.r1.s + ' run 1');
+    $('howBody').innerHTML = `${live ? `<p>The race is still going, so this uses the results so far. Racers still to run 2 are placed by their estimated time (marked ≈), and racers still to run 1 count among the starters.</p>` : ''}
+      <p class="eq">(${P(R.A)} + ${P(R.B)} − ${P(R.C)}) ÷ 10 = ${P(R.calc)}</p>
+      <p>${R.adder ? `Add the ${P(R.adder)} category adder: ${P(R.withAdder)}. ` : ''}The minimum at this level is ${P(R.min)}, so the penalty is <b>${P(R.applied)}</b>${live ? ' so far' : ''}. Every racer in this race carries it.</p>
+      ${R.minNote ? `<p>${esc(R.minNote)}</p>` : ''}
+      <label class="f" for="level">Race level
+      <select id="level">${RP.LEVELS.map(l => `<option value="${l.id}"${l.id === lv.id ? ' selected' : ''}>${esc(l.label)}, ${l.sub}, min ${l.min}${l.adder ? ', +' + l.adder : ''}</option>`).join('')}</select></label>
+      <h3>A: best five FIS points in the top 10</h3>
+      <table><tr><th>Racer</th><th class="n">FIS pts</th><th class="n">Race pts</th></tr>
+      ${R.Alist.map(r => `<tr><td>${esc(r.name)} <span class="note">${rk(r)}</span></td><td class="n">${fpCell(r)}</td><td class="n">${P(Math.min(r.rp, R.maxH))}</td></tr>`).join('')}
+      <tr class="sum"><td>Sums</td><td class="n">A ${P(R.A)}</td><td class="n">C ${P(R.C)}</td></tr></table>
+      <h3>B: best five FIS points among starters</h3>
+      <table><tr><th>Racer</th><th class="n">FIS pts</th><th class="n">Finish</th></tr>
+      ${R.Blist.map(r => `<tr><td>${esc(r.name)}</td><td class="n">${fpCell(r)}</td><td class="n">${esc(fin(r))}</td></tr>`).join('')}
+      <tr class="sum"><td>Sum</td><td class="n">B ${P(R.B)}</td><td></td></tr></table>
+      <p class="note">Race points = (racer's time ÷ winner's time − 1) × ${R.F} for ${esc(R.disc.name)}. Racers with no FIS points, or more than ${R.disc.max}.00, count as ${R.disc.max}.00 in the penalty. Score = race points + penalty.</p>`;
+  }
+
+  const rows = R.rows.filter(r => (!S.cls || r.cls === S.cls) && clubOk(r.club) && match(r.name, r.bib, r.club));
+  const status = live ? '<span class="badge live">Live</span>' : race.status === 'official' ? '<span class="badge ok">Official on FIS</span>' : '<span class="badge">Unofficial</span>';
+  $('count').innerHTML = `${status} ${rows.length} of ${R.rows.length} racers · tap a racer for their scorecard · <a href="https://www.live-timing.com/race2.php?r=${encodeURIComponent(race.id)}">live timing</a>${race.fis ? ` · <a href="https://www.fis-ski.com/DB/general/results.html?sectorcode=AL&raceid=${encodeURIComponent(race.fis)}">FIS results</a>` : ''}`;
+  $('rows').innerHTML = rows.map(r => rowDay(r, race, R.disc.code, dk)).join('') || '<li class="empty">No racers match.</li>';
+  exportRows = rows.map(r => ({ Rank: r.est != null ? (r.projected ? '≈' : '') + r.rank : r.wait1 ? 'to run' : (r.r1.t != null ? r.r2.s : r.r1.s), Racer: r.name, Club: r.club, Class: r.cls, Bib: r.bib, Time: (r.projected ? '≈' : '') + T(r.est), 'Race points': P(r.rp), Score: (r.projected ? '≈' : '') + P(r.result), 'List points': P(r.fp), 'vs list': r.delta == null ? '' : P(r.delta) }));
+}
+
+function rowDay(r, race, D, dk){
+  const fin = r.total != null, proj = !!r.projected, has = fin || proj, home = S.homes.includes(r.club), k = rkey(r);
+  const ol = outlook(k, D, dk), E = proj ? ' class="est"' : '';
+  const nx = ol && ol.pNext.pts != null && r.fp != null && ol.pNext.pts !== r.fp ? `<small class="nx">next list ${proj ? '≈' : ''}${P(ol.pNext.pts)}</small>` : '';
+  const rk = has
+    ? `<b${E}>${S.cls ? r.clsRank : r.rank}</b><small>${S.cls ? ord(r.rank) + ' overall' : esc(r.cls) + ' ' + ord(r.clsRank)}</small>`
+    : r.wait1 ? '<b>-</b><small>to run</small>'
+    : `<b>${esc(r.r1.t != null ? r.r2.s : r.r1.s)}</b><small>run ${r.r1.t != null ? 2 : 1}</small>`;
+  const line = fin ? `${T(r.total)} · ${T(r.r1.t)} + ${T(r.r2.t)}${r.behind ? ' · +' + T(r.behind) : ''}`
+    : proj ? `Run 1 ${T(r.r1.t)} · run 2 to come`
+    : r.wait1 ? 'Still to run'
+    : (r.r1.t != null ? 'Run 1 ' + T(r.r1.t) : 'No finish');
+  const pts = has
+    ? `<b${E}>${P(r.result)}</b>${r.delta != null ? `<span class="chip${r.delta < 0 ? ' up' : ''}">${r.delta < 0 ? '−' + P(-r.delta) + ' better' : '+' + P(r.delta)}</span><small>list ${P(r.fp)}</small>` : '<small>first FIS score</small>'}${nx}`
+    : `<b class="na">-</b>${r.fp != null ? `<small>list ${P(r.fp)}</small>` : ''}${nx}`;
+  return `<li class="row${home ? ' home' : ''}${has ? '' : r.wait1 ? ' wait' : ' out'}${proj ? ' proj' : ''}" data-k="${esc(k)}" data-r="${esc(race.id)}" tabindex="0"><div class="rk">${rk}</div>
+    <div class="who"><b>${flagOf(r.club)}${esc(r.name)}</b><span>${esc(r.club)} · ${esc(r.cls)} · bib ${esc(r.bib)}</span><span>${line}</span></div>
+    <div class="pts">${pts}</div></li>`;
+}
+
+function fisStandings(gr){
+  const map = new Map();
+  gr.forEach((rc, i) => res(rc).rows.forEach(r => {
+    const k = rkey(r); let s = map.get(k);
+    if (!s) map.set(k, s = { k, name: r.name, club: r.club, cls: r.cls, nat: r.nat, fp: r.fp, days: [], best: null, last: rc.id });
+    s.days[i] = { result: r.result, est: !!r.projected, rank: r.rank, status: r.est != null ? '' : r.wait1 ? 'to run' : (r.r1.t != null ? r.r2.s : r.r1.s) };
+    if (r.result != null && (s.best == null || r.result < s.best)) { s.best = r.result; s.bestEst = !!r.projected; }
+    if (r.started) s.last = rc.id;
+  }));
+  const list = [...map.values()].sort((a, b) => (a.best == null) - (b.best == null) || (a.best - b.best) || a.name.localeCompare(b.name));
+  list.forEach((s, i) => { s.pos = s.best == null ? '-' : (i && list[i - 1].best === s.best ? list[i - 1].pos : i + 1); });
+  return list;
+}
+
+function renderSeries(g, grAll){
+  const discs = [...new Set(grAll.map(r => RP.disc(r.event).code))];
+  if (!discs.includes(S.sdisc)) S.sdisc = RP.disc(grAll[grAll.length - 1].event).code;
+  $('discSeg').hidden = discs.length < 2;
+  $('discSeg').innerHTML = discs.map(c => `<button type="button" data-sdisc="${esc(c)}" aria-pressed="${c === S.sdisc}">${esc(c)}</button>`).join('');
+  const gr = grAll.filter(r => RP.disc(r.event).code === S.sdisc);
+  const results = gr.map(r => res(r)), last = gr[gr.length - 1], D = S.sdisc;
+  const lk = RP.raceDate(last).key, L = RP.listForResult(lk);
+  $('how').hidden = true; $('seriesCtl').hidden = false;
+  [...$('modeSeg').children].forEach(b => b.setAttribute('aria-pressed', String(b.dataset.smode === S.smode)));
+  $('cupCtl').hidden = S.smode !== 'cup';
+  $('modeNote').textContent = S.smode === 'cup'
+    ? 'Cup points rank racers by place, like a podium table. Only the top places score, so most racers show 0. These are not FIS points.'
+    : 'Each racer\'s FIS score from every day, ranked by their best one. Lower is better. These are the numbers that feed the FIS list.';
+  $('scale').value = S.scale; $('customWrap').hidden = S.scale !== 'custom';
+  [...$('placeSeg').children].forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.place === +S.byClass)));
+  const classes = [...new Set(results.flatMap(x => x.classes))].sort();
+  const clubs = [...new Set(results.flatMap(x => x.rows.map(r => r.club)).filter(Boolean))];
+  filtersFor(classes, clubs);
+  const keep = s => (!S.cls || s.cls === S.cls) && clubOk(s.club) && match(s.name, s.club);
+  const labels = gr.map(r => RP.raceDate(r).short);
+
+  if (S.smode === 'cup') {
+    const list = RP.standings(results, scale(), S.byClass, keep), lead = list[0];
+    $('board').innerHTML = `<div><span class="k">Cup leader</span><span class="v">${lead && lead.total ? lead.total : '-'}</span>
+      <span class="s">${lead && lead.total ? esc(lead.name) : 'No cup points yet'}</span></div>
+      <div class="side"><span class="k">Counting</span><b>${gr.length} ${esc(S.gender.toLowerCase())}'s races</b>
+      <span class="k">Scoring</span><b>${S.scale === 'custom' ? 'Your scale' : 'World Cup scale'}${S.byClass ? ', place in class' : ''}</b></div>`;
+    $('count').textContent = `${list.length} racers · cup points, not FIS points${S.byClass && !S.cls ? ' · pick a class to rank one class on its own' : ''}`;
+    $('rows').innerHTML = list.map(s => {
+      const home = S.homes.includes(s.club), k = rkey(s);
+      const days = labels.map((lab, i) => { const d = s.days[i]; return `<i>${esc(lab)}: ${!d ? 'not entered' : d.place ? (d.est ? '≈' : '') + ord(d.place) + ' · ' + d.cup : esc(d.status)}</i>`; }).join('');
+      return `<li class="row${home ? ' home' : ''}" data-k="${esc(k)}" data-r="${esc(last.id)}" tabindex="0"><div class="rk"><b>${s.pos}</b><small>${esc(s.cls)}</small></div>
+        <div class="who"><b>${flagOf(s.club)}${esc(s.name)}</b><span>${esc(s.club)}</span><span class="days">${days}</span></div>
+        <div class="pts"><b>${s.total}</b><small>cup points</small></div></li>`;
+    }).join('') || '<li class="empty">No racers match.</li>';
+    exportRows = list.map(s => { const o = { Place: s.pos, Racer: s.name, Club: s.club, Class: s.cls }; labels.forEach((lab, i) => { const d = s.days[i]; o[lab] = !d ? '' : d.place ? ord(d.place) + ' (' + d.cup + ')' : d.status; }); o['Cup points'] = s.total; return o; });
+    return;
+  }
+
+  const list = fisStandings(gr).filter(keep), lead = list.find(s => s.best != null);
+  $('board').innerHTML = `<div><span class="k">Best score</span><span class="v">${lead ? P(lead.best) : '-'}</span>
+    <span class="s">${lead ? esc(lead.name) : 'No finishers yet'}</span></div>
+    <div class="side"><span class="k">Counting</span><b>${gr.length} ${esc(S.gender.toLowerCase())}'s races</b>
+    <span class="k">Lands on</span><b>${L ? ord(L.n) + ' FIS list' : 'Next FIS list'}</b><span class="s">${L ? 'out ' + short(L.published) : ''}</span></div>`;
+  $('count').textContent = `${list.length} racers · lower is better · tap a racer for their scorecard`;
+  $('rows').innerHTML = list.map(s => {
+    const home = S.homes.includes(s.club);
+    const ol = outlook(s.k, D, lk);
+    const days = labels.map((lab, i) => { const d = s.days[i]; return `<i>${esc(lab)}: ${!d ? 'not entered' : d.result != null ? (d.est ? '≈' : '') + P(d.result) : esc(d.status)}</i>`; }).join('');
+    const nx = ol && ol.pNext.pts != null ? `<small class="nx">next list ${ol.after.some(h => h.src === 'live') ? '≈' : ''}${P(ol.pNext.pts)}</small>` : '';
+    return `<li class="row${home ? ' home' : ''}${s.best == null ? ' out' : ''}" data-k="${esc(s.k)}" data-r="${esc(s.last)}" tabindex="0"><div class="rk"><b>${s.pos}</b><small>${esc(s.cls)}</small></div>
+      <div class="who"><b>${flagOf(s.club)}${esc(s.name)}</b><span>${esc(s.club)}${s.fp != null ? ' · list ' + P(s.fp) : ''}</span><span class="days">${days}</span></div>
+      <div class="pts"><b${s.bestEst ? ' class="est"' : ''}>${s.best != null ? P(s.best) : '-'}</b><small>${s.best != null ? 'best score' : 'no finish'}</small>${nx}</div></li>`;
+  }).join('') || '<li class="empty">No racers match.</li>';
+  exportRows = list.map(s => { const o = { Place: s.pos, Racer: s.name, Club: s.club, Class: s.cls }; labels.forEach((lab, i) => { const d = s.days[i]; o[lab] = !d ? '' : d.result != null ? P(d.result) : d.status; }); o['Best score'] = P(s.best); o['List points'] = P(s.fp); return o; });
+}
+
+// ---- scorecard ----
+function explain(F, D, p, pNow){
+  const bl = P(p.bl), n = p.n;
+  switch (p.how) {
+    case 'avg':
+      if (p.bl != null) return `The average of ${F}'s best 3 ${D} scores beats the base list (${bl}), so FIS uses the average.`;
+      return `${F}'s list becomes the average of the best 3 ${D} scores this season.` + (pNow && (pNow.how === 'one' || pNow.how === 'two')
+        ? ` Until now ${F} had ${pNow.n === 1 ? 'one result, so FIS added 20% twice' : 'two results, so FIS added 20%'}. A third result drops that add-on, which is why the number falls so much.` : '');
+    case 'bl-few': return `${F} has base list points (${bl}) from last season. FIS keeps those until ${F} has 3 ${D} results this season. ${F} has ${n === 0 ? 'none yet' : n}.`;
+    case 'bl-better': return `The average of ${F}'s best 3 ${D} scores (${P(p.avg)}) doesn't beat the base list (${bl}), so FIS keeps the base list.`;
+    case 'one': return `One ${D} result and no base list points, so FIS adds 20% twice: ${P(p.used[0].pts)} → ${P(p.step)} → ${P(p.pts)}.`;
+    case 'two': return `Two ${D} results and no base list points, so FIS averages them (${P(p.step)}) and adds 20%: ${P(p.pts)}.`;
+    case 'none': return `No ${D} finishes yet this season, so no ${D} list yet. ${F}'s first finish counts with 20% added twice.`;
+    case 'avg-bl-unknown': return `The average of ${F}'s best 3 ${D} scores. If ${F} has lower base list points, FIS keeps those instead.`;
+    default: return `This depends on whether ${F} has base list points from last season.`;
+  }
+}
+function goal(F, D, p){
+  const t = p.target != null ? P(p.target) : '', a = an(D);
+  switch (p.how) {
+    case 'avg': case 'avg-bl-unknown': return t ? `Next goal: ${a} ${D} score under ${t} replaces the highest of the three and pulls the list down.` : '';
+    case 'bl-few': return t ? `Next goal: ${a} ${D} score of ${t} or lower on the next start brings the list under ${P(p.bl)}.` : `${F} needs ${p.need - p.n} more ${D} results before the base list can change.`;
+    case 'bl-better': return t ? `Next goal: ${a} ${D} score of ${t} or lower would bring the average under the base list.` : '';
+    case 'one': return t ? `Next goal: a second ${D} score of ${t} or lower brings the list down.` : '';
+    case 'two': return t ? `Next goal: a third ${D} score of ${t} or lower brings the list down and drops the 20% add-on.` : '';
+    case 'none': return `Next goal: finish both runs. That first score starts ${F}'s ${D} list.`;
+    default: return '';
+  }
+}
+
+// The run 2 a racer needs today: the score that pulls their list down (from their season record),
+// or failing that, a score under their current list points.
+function run2Goal(R, r, ol, race, F, D){
+  const box = body => `<div class="goalbox"><span class="k">Run 2 goal</span>${body}</div>`;
+  let maxScore = null, why = '';
+  if (ol) {
+    const p0 = RP.project(D, ol.bl, ol.after.filter(h => h.raceId !== race.id));
+    if (p0.how === 'none') return box(`<p>Finish. Any finish today starts ${esc(F)}'s ${D} list.</p>`);
+    if (p0.target != null) { maxScore = /^avg/.test(p0.how) ? p0.target - 1 : p0.target; why = `pulls ${esc(F)}'s ${D} list down`; }
+  }
+  if (maxScore == null && r.fp != null) { maxScore = r.fp - 1; why = `beats ${esc(F)}'s ${D} list of ${P(r.fp)}`; }
+  if (maxScore == null) return box(`<p>Finish. A finish today gives ${esc(F)} a first ${D} score.</p>`);
+  const need = RP.run2Need(R, r, maxScore);
+  if (need == null) return box(`<p>A score of ${P(maxScore)} would ${why}, but the penalty is already ${P(R.applied)}, so no run 2 gets there today.</p>`);
+  const d = need - r.r1.t;
+  const vs = d > 500 ? `Any clean run 2 does it, since that's ${T(d)} slower than run 1.` : d >= 0 ? `That's ${T(d)} slower than run 1.` : `That's ${T(-d)} faster than run 1.`;
+  return `<div class="goalbox"><span class="k">Run 2 to beat</span><b class="t">${T(need)}</b><p>A run 2 of ${T(need)} or faster scores ${P(maxScore)} or lower, which ${why}. ${vs}</p></div>`;
+}
+
+function renderSheet(){
+  const o = S.open;
+  if (!o) { $('sheet').hidden = true; document.body.classList.remove('lock'); return; }
+  const ae = document.activeElement;   // don't wipe a form someone is typing in when live results refresh
+  if (!$('sheet').hidden && ae && $('panel').contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
+  const race = races().find(r => r.id === o.race);
+  const R = race && res(race), r = R && R.rows.find(x => rkey(x) === o.k);
+  if (!r) { S.open = null; renderSheet(); return; }
+  const D = R.disc.code, dt = RP.raceDate(race), F = first(r.name), fin = r.total != null, proj = !!r.projected, live = R.live;
+  const ol = outlook(o.k, D, dt.key), nextL = RP.listForResult(dt.key), curL = RP.listValidOn(dt.key);
+  const badge = live ? `<span class="badge live">${proj ? 'Live estimate' : 'Live'}</span>`
+    : race.status === 'official' ? '<span class="badge ok">Official on FIS</span>' : '<span class="badge">Unofficial until FIS posts it</span>';
+  const paced = R.state === 'run2' && R.paceFrom >= 3, pct = Math.round(Math.abs(R.pace - 1) * 1000) / 10;
+
+  let today;
+  if (fin || proj) {
+    const head = proj ? (paced ? 'Estimated score at the run 2 pace so far' : 'Estimated score if run 2 matches run 1')
+      : live ? "Today's score so far, lower is better" : "Today's score, lower is better";
+    const how = proj
+      ? `<p>Run 1: ${T(r.r1.t)}. ${paced ? `Run 2 times so far are ${pct}% ${R.pace >= 1 ? 'slower' : 'faster'} than run 1, so ${esc(F)}'s total comes out around ${T(r.est)}.` : `If run 2 matches run 1, the total is ${T(r.est)}.`} That's ${ord(r.rank)} so far, ${ord(r.clsRank)} in ${esc(r.cls)}.</p>`
+      : `<p>${ord(r.rank)} of ${live ? R.ranked + ' so far' : R.finishers + ' finishers'}, ${ord(r.clsRank)} in ${esc(r.cls)}. ${r.behind ? `${esc(F)} ${live ? 'is' : 'was'} ${T(r.behind)} behind the ${live ? "leader's" : "winner's"} ${T(R.To)}, which makes ${P(r.rp)} race points.` : `${esc(F)} ${live ? 'leads' : 'won'}, so 0.00 race points.`} Every racer here carries the same ${P(R.applied)} penalty.</p>`;
+    today = `<section class="sc"><span class="k">${head}</span>
+        <div class="big"><span${proj ? ' class="est"' : ''}>${P(r.result)}</span>${badge}</div>
+        <div class="sum3"><div><b>${P(r.rp)}</b><span>race points</span></div><i>+</i><div><b>${P(R.applied)}</b><span>${live ? 'penalty so far' : 'penalty'}</span></div><i>=</i><div><b>${P(r.result)}</b><span>FIS score</span></div></div>
+        ${how}
+        ${r.fp != null ? `<p>That${proj ? ' would be' : "'s"} ${r.delta < 0 ? `${P(-r.delta)} better than` : r.delta > 0 ? `${P(r.delta)} above` : 'the same as'} ${esc(F)}'s ${D} list of ${P(r.fp)}.</p>` : ''}
+        ${proj ? run2Goal(R, r, ol, race, F, D) : ''}
+        ${live ? '<p class="note">The leading time and the penalty can still move until the last racer is down.</p>' : ''}</section>`;
+  } else if (r.wait1) {
+    today = `<section class="sc"><span class="k">Today's score</span><div class="big" style="color:var(--mute)">To run</div>
+      <p>${esc(F)} hasn't run yet. An estimate shows up here once run 1 is in.</p></section>`;
+  } else {
+    const st = r.r1.t != null ? r.r2.s : r.r1.s, run = r.r1.t != null ? 2 : 1;
+    const verb = st === 'DNS' ? "didn't start" : /^DSQ|^DQ/.test(st) ? 'was disqualified in' : "didn't finish";
+    today = `<section class="sc"><span class="k">Today's score</span><div class="big" style="color:var(--mute)">${esc(st)}</div>
+      <p>${esc(F)} ${verb} run ${run}, so no score today. That doesn't count against the FIS list.</p></section>`;
+  }
+
+  let list = '';
+  if (ol) {
+    const p = ol.pNext, now = r.fp;
+    const delta = p.pts != null && now != null ? p.pts - now : null;
+    const chip = delta == null ? '' : delta < 0 ? `<span class="chip up">${P(-delta)} lower</span>` : delta > 0 ? `<span class="chip">${P(delta)} higher</span>` : '<span class="chip">No change</span>';
+    const usedSet = new Set(p.used);
+    const rows = ol.after.map(h => `<tr><td class="n" style="text-align:left">${h.date ? esc(short(h.date)) : 'Earlier'}</td><td>${h.src === 'added' ? 'Added by you' : esc(h.place)}${h.src === 'timing' ? ' <span class="note">unofficial</span>' : h.src === 'live' ? ' <span class="note">live estimate</span>' : ''}</td><td class="n">${h.src === 'live' ? '≈' : ''}${P(h.pts)}</td><td class="n">${usedSet.has(h) ? 'counts' : ''}</td></tr>`).join('');
+    const liveUsed = ol.after.some(h => h.src === 'live');
+    const check = ol.pNow.pts === now
+      ? `<p class="ok-line">Checked: these results give ${P(now) || 'no list'}, the same as ${esc(F)}'s ${D} list on race day.</p>`
+      : `<p class="warn-line">${esc(F)}'s list on race day was ${P(now) || 'none'}, but these results give ${P(ol.pNow.pts) || 'none'}. A result may be missing.</p>`;
+    list = `<section class="sc"><span class="k">${esc(R.disc.name)} FIS list</span>
+      <div class="lr"><div><span>Now${curL ? ', ' + ord(curL.n) + ' list' : ''}</span><b>${now != null ? P(now) : 'none'}</b></div><div class="ar">→</div>
+      <div class="to"><span>Next${nextL ? ', ' + ord(nextL.n) + ' list out ' + short(nextL.published) : ''}</span><b${liveUsed ? ' class="est"' : ''}>${p.pts != null ? P(p.pts) : 'none'}</b></div></div>
+      ${chip}
+      ${liveUsed ? `<p class="note">Includes today's estimate, so this moves until ${esc(F)} finishes.</p>` : ''}
+      <p>${esc(explain(F, D, p, ol.pNow))}</p>
+      ${rows ? `<table><tr><th>Date</th><th>Race</th><th class="n">Score</th><th class="n"></th></tr>${rows}</table>` : ''}
+      ${goal(F, D, p) && !liveUsed ? `<p class="goal">${esc(goal(F, D, p))}</p>` : ''}
+      ${check}
+      <p class="note">${nextL ? `Counts every ${D} result up to ${short(nextL.until)}. ` : ''}${ol.rec.checked ? 'Season record checked against FIS on ' + esc(short(ol.rec.checked)) + '.' : 'Season record added by hand.'}</p>
+      <div class="links">${ol.rec.fis ? `<a class="btn" href="https://www.fis-ski.com/DB/general/athlete-biography.html?sectorcode=AL&competitorid=${encodeURIComponent(ol.rec.fis)}">FIS profile</a>` : ''}${race.fis ? `<a class="btn" href="https://www.fis-ski.com/DB/general/results.html?sectorcode=AL&raceid=${encodeURIComponent(race.fis)}">FIS race results</a>` : ''}</div>
+      ${ol.rec.checked ? '' : recForm(o.k, D, ol.rec, F)}</section>`;
+  } else {
+    list = `<section class="sc"><span class="k">${esc(R.disc.name)} FIS list</span>
+      <div class="lr"><div><span>Now${curL ? ', ' + ord(curL.n) + ' list' : ''}</span><b>${r.fp != null ? P(r.fp) : 'none'}</b></div></div>
+      <p>To see ${esc(F)}'s next list, add the other ${D} scores from this season. They're on ${esc(F)}'s FIS page${race.fis ? ', one tap from the FIS race results' : ''}. Scores from races in this app are added for you.</p>
+      ${recForm(o.k, D, null, F)}
+      ${race.fis ? `<div class="links"><a class="btn" href="https://www.fis-ski.com/DB/general/results.html?sectorcode=AL&raceid=${encodeURIComponent(race.fis)}">FIS race results</a></div>` : ''}</section>`;
+  }
+
+  $('panel').innerHTML = `<div class="sh-top"><div><h2 id="shName">${esc(r.name)}</h2><p>${flagOf(r.club)}${esc(r.club)} · ${esc(r.cls)} · bib ${esc(r.bib)}</p></div><button type="button" class="x" data-close="1">Close</button></div>
+    <p class="when">${esc(dt.label)} · ${esc(R.disc.name)} · ${esc(title(race.resort))}</p>${today}${list}`;
+  if ($('sheet').hidden) { lastFocus = document.activeElement; $('sheet').hidden = false; document.body.classList.add('lock'); $('panel').focus(); }
+}
+
+function recForm(k, D, rec, F){
+  const mine = rec ? (rec.results || []).filter(x => x[1] === D && x[3] === 'Added').map(x => P(x[2])).join(', ') : '';
+  const bl = rec ? blOf(rec, D) : undefined;
+  return `<form class="recform" id="recForm" data-k="${esc(k)}" data-d="${esc(D)}">
+    <label class="f" for="recRes">Other ${esc(D)} scores this season, separated by commas
+    <input type="text" id="recRes" inputmode="decimal" placeholder="e.g. 252.89, 240.10" value="${esc(mine)}"></label>
+    <label class="f" for="recBl">Base list ${esc(D)} points (marked * on FIS). Leave blank if none.
+    <input type="text" id="recBl" inputmode="decimal" placeholder="none" value="${bl != null ? esc(P(bl)) : ''}"></label>
+    <button type="submit" class="btn primary">Show ${esc(F)}'s next list</button></form>`;
+}
+
+async function saveRec(form){
+  const k = form.dataset.k, D = form.dataset.d;
+  const race = races().find(r => r.id === (S.open && S.open.race)); if (!race) return;
+  const r = res(race).rows.find(x => rkey(x) === k); if (!r) return;
+  const base = dbAth[k] || { key: k, id: slug(k), name: r.name, nat: r.nat, club: r.club, bl: {}, results: [] };
+  const pts = $('recRes').value.split(/[\s,;]+/).map(RP.parsePts).filter(v => v != null);
+  const blv = $('recBl').value.trim();
+  const doc = Object.assign({}, base, {
+    bl: Object.assign({}, base.bl, { [D]: blv ? RP.parsePts(blv) : null }),
+    results: (base.results || []).filter(x => !(x[1] === D && x[3] === 'Added')).concat(pts.map(p => ['', D, p, 'Added', ''])),
+    updated: new Date().toISOString()
+  });
+  dbAth[k] = doc;
+  let ok = false;
+  if (db) { try { await db.doc('athletes/' + doc.id).set(doc); ok = true; } catch (e) {} }
+  if (!ok) saveList(LOCALA, doc, 'id');
+  render();
+}
+
+function openCard(k, raceId){ S.open = { k, race: raceId }; renderSheet(); }
+function closeCard(){ S.open = null; renderSheet(); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+
+function raceIdFrom(v){ const m = /[?&]r=(\d+)/.exec(v) || /^\s*(\d{4,})\s*$/.exec(v); return m ? m[1] : ''; }
+function renderAdd(){
+  $('add').hidden = !S.add;
+  const id = raceIdFrom(S.url), can = !!relayUrl();
+  $('rawLink').hidden = !id; $('fetchBtn').hidden = !id || !can; $('fetchNote').hidden = !id || !can;
+  if (id) $('rawLink').href = feedUrl(id);
+  $('pasteBtn').hidden = !(navigator.clipboard && navigator.clipboard.readText);
+  $('claudeNote').hidden = !inArtifact;
+  $('relayCard').hidden = inArtifact || !!RELAY;
+  $('savedWrap').innerHTML = added.length ? `<h3>Races you added</h3><ul class="saved">${added.map(r => `<li><span>${esc(r.name)}, ${esc(r.gender)}, ${esc(RP.raceDate(r).label)}${isLive(r) ? ' · live' : ''}</span><button type="button" data-del="${esc(r.id)}">Remove</button></li>`).join('')}</ul>` : '';
+}
+
+// Add or update a race from live-timing's results data. quiet = a background refresh: keep the view as it is.
+async function addRace(quiet){
+  const race = RP.parseLiveTiming(S.raw);
+  if (!race.id || !race.racers.length) { if (!quiet) $('addMsg').textContent = "That doesn't look like the results data yet. Copy the whole page and paste it again."; return false; }
+  const doc = toDoc(race);
+  let ok = false;
+  if (db) { try { await db.doc('races/' + race.id).set(doc); ok = true; } catch (e) { ok = false; } }
+  if (!ok) saveList(LOCAL, doc, 'id');
+  const r = fromDoc(doc), was = added.some(x => x.id === r.id) || seed.some(x => x.id === r.id);
+  added = added.filter(x => x.id !== r.id).concat(r);
+  cache.clear(); S.raw = '';
+  if (quiet) { render(); return true; }
+  Object.assign(S, { series: skey(r), gender: r.gender || 'Open', day: r.id, add: false, url: '' });
+  $('raw').value = ''; $('raceUrl').value = '';
+  $('addMsg').textContent = `${was ? 'Updated' : 'Added'} ${r.name}, ${r.gender}, ${RP.raceDate(r).label}.` + (ok ? '' : ' Saved on this device only.');
+  render();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  return true;
+}
+async function fetchRace(id, quiet){
+  id = id || raceIdFrom(S.url); const base = relayUrl();
+  if (!id || !base) return false;
+  if (!quiet) $('addMsg').textContent = 'Getting the results...';
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
+  try {
+    const r = await fetch(base + (base.includes('?') ? '&' : '?') + 'r=' + encodeURIComponent(id), { signal: ctl.signal, cache: 'no-store' });
+    if (!r.ok) throw new Error(r.status);
+    const text = await r.text();
+    if (!/\bhID=/.test(text)) throw new Error('not results');
+    S.raw = text;
+    return await addRace(quiet);
+  } catch (e) {
+    if (!quiet) $('addMsg').textContent = "The relay didn't send results. Open the results data, copy it, and paste it below.";
+    return false;
+  } finally { clearTimeout(t); }
+}
+async function pasteAndAdd(){
+  try {
+    const text = await navigator.clipboard.readText();
+    if (!text || !/\bhID=/.test(text)) { $('addMsg').textContent = "The clipboard doesn't have the results data yet. Open the results data, choose Select All, then Copy."; return; }
+    S.raw = text;
+    await addRace();
+  } catch (e) {
+    $('addMsg').textContent = "This browser didn't share the clipboard. Press and hold the box above, choose Paste, then Add race.";
+  }
+}
+// Update a live race: through the relay when there is one, otherwise open the paste steps for it.
+async function updateRace(id, btn){
+  if (relayUrl()) {
+    if (btn) { btn.disabled = true; btn.textContent = 'Refreshing...'; }
+    const ok = await fetchRace(id, true);
+    if (!ok && btn) { btn.disabled = false; btn.textContent = 'Try again'; }
+    return;
+  }
+  Object.assign(S, { add: true, url: 'https://www.live-timing.com/race2.php?r=' + id });
+  $('raceUrl').value = S.url; $('addMsg').textContent = 'Open the results data, copy it, then tap Paste and add.';
+  render();
+  $('add').scrollIntoView({ behavior: 'smooth' });
+}
+async function saveRelay(){
+  S.relay = $('relayUrl').value.trim(); savePrefs();
+  if (!S.relay) { $('relayMsg').textContent = 'Relay removed. Use Update and paste during races.'; render(); return; }
+  $('relayMsg').textContent = 'Checking the relay...';
+  const base = S.relay, ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
+  try {
+    const r = await fetch(base + (base.includes('?') ? '&' : '?') + 'r=309795', { signal: ctl.signal, cache: 'no-store' });
+    const text = r.ok ? await r.text() : '';
+    $('relayMsg').textContent = /\bhID=309795\b/.test(text) ? 'Connected. Live races now refresh here every 30 seconds.'
+      : "That link answered, but not with race results. Check it's deployed as a web app that anyone can open.";
+  } catch (e) {
+    $('relayMsg').textContent = "That link didn't answer. Check it's deployed as a web app that anyone can open.";
+  } finally { clearTimeout(t); }
+  render();
+}
+// While a live race is on screen and a relay is set, refresh it every 30 seconds.
+let refreshing = false;
+async function tick(){
+  if (refreshing || document.hidden || !relayUrl() || !loaded) return;
+  const ids = new Set();
+  [S.day, S.open && S.open.race].forEach(id => { const rc = id && races().find(r => r.id === id); if (rc && res(rc).live) ids.add(rc.id); });
+  if (!ids.size) return;
+  refreshing = true;
+  try { for (const id of ids) await fetchRace(id, true); } finally { refreshing = false; }
+}
+setInterval(tick, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); render(); } });
+async function delRace(id){
+  if (db) { try { await db.doc('races/' + id).delete(); } catch (e) {} }
+  saveList(LOCAL, { id, gone: true }, 'id');
+  added = added.filter(r => r.id !== id); cache.clear(); render();
+}
+
+document.addEventListener('click', e => {
+  const c = e.target.closest('[data-close]');
+  if (c) { closeCard(); return; }
+  const b = e.target.closest('button');
+  if (!b) {
+    if (e.target.closest('a,input,select,textarea,label,summary')) return;
+    const li = e.target.closest('li[data-k]');
+    if (li) openCard(li.dataset.k, li.dataset.r);
+    return;
+  }
+  const d = b.dataset;
+  if (d.series != null) { S.series = d.series; S.day = ''; S.cls = ''; S.club = ''; }
+  else if (d.add) { S.add = !S.add; render(); if (S.add) $('add').scrollIntoView({ behavior: 'smooth' }); return; }
+  else if (d.gender != null) { S.gender = d.gender; S.day = S.day === 'series' ? 'series' : ''; S.cls = ''; }
+  else if (d.day != null) S.day = d.day;
+  else if (d.mine) S.club = S.club === '__mine' ? '' : '__mine';
+  else if (d.cls != null) S.cls = d.cls;
+  else if (d.smode) S.smode = d.smode;
+  else if (d.sdisc) S.sdisc = d.sdisc;
+  else if (d.place != null) S.byClass = d.place === '1';
+  else if (d.del) { delRace(d.del); return; }
+  else if (d.home != null) { S.clubOpen = true; S.homes = S.homes.includes(d.home) ? S.homes.filter(c => c !== d.home) : S.homes.concat(d.home); }
+  else if (b.id === 'clubToggle') S.clubOpen = !S.clubOpen;
+  else if (b.id === 'clubLink') { copyClubLink(); return; }
+  else if (d.update) { updateRace(d.update, b); return; }
+  else if (b.id === 'addBtn') { addRace(); return; }
+  else if (b.id === 'fetchBtn') { fetchRace(); return; }
+  else if (b.id === 'pasteBtn') { pasteAndAdd(); return; }
+  else if (b.id === 'relaySave') { saveRelay(); return; }
+  else return;
+  render();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && S.open) { closeCard(); return; }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('li[data-k]')) { e.preventDefault(); openCard(e.target.dataset.k, e.target.dataset.r); }
+});
+document.addEventListener('submit', e => { if (e.target.id === 'recForm') { e.preventDefault(); saveRec(e.target); } });
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'level') { S.levels[S.series] = t.value; cache.clear(); render(); }
+  else if (t.id === 'club') { S.club = t.value; render(); }
+  else if (t.id === 'scale') { S.scale = t.value; render(); }
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'q') { S.q = t.value; render(); }
+  else if (t.id === 'custom') { S.custom = t.value; render(); }
+  else if (t.id === 'raceUrl') { S.url = t.value; renderAdd(); }
+  else if (t.id === 'raw') S.raw = t.value;
+});
+addEventListener('claude:export', e => e.detail.setRows('#rows', exportRows));
+
+async function initDb(){
+  const local = () => { added = loadList(LOCAL).filter(d => !d.gone).map(fromDoc).filter(Boolean); loadList(LOCALA).forEach(a => { if (a.key) dbAth[a.key] = a; }); cache.clear(); render(); };
+  try { db = window.claude && window.claude.use ? await window.claude.use('db') : null; } catch (e) { db = null; }
+  if (!db) { local(); return; }
+  let answered = false;
+  const timer = setTimeout(() => { if (!answered) $('dbNote').textContent = 'Races added on other devices are slow to load.'; }, 10000);
+  try {
+    db.collection('races').onSnapshot(snap => {
+      answered = true; clearTimeout(timer); $('dbNote').textContent = '';
+      const ids = new Set(snap.docs.map(x => x.id));
+      added = snap.docs.map(x => fromDoc(x.data())).filter(Boolean).concat(loadList(LOCAL).filter(l => !l.gone && !ids.has(l.id)).map(fromDoc).filter(Boolean));
+      cache.clear(); render();
+    }, () => { answered = true; clearTimeout(timer); local(); });
+    db.collection('athletes').onSnapshot(snap => {
+      const m = {}; loadList(LOCALA).forEach(a => { if (a.key) m[a.key] = a; });
+      snap.docs.forEach(x => { const a = x.data(); if (a && a.key) m[a.key] = a; });
+      dbAth = m; render();
+    }, () => {});
+  } catch (e) { clearTimeout(timer); local(); }
+}
+
+function start(d){
+  Object.assign(S, loadPrefs(), d || {});
+  if (!Array.isArray(S.homes)) S.homes = [];
+  // A shared link can open with clubs picked: ?club=SNOWV,RHST
+  const fromLink = !inArtifact && new URLSearchParams(location.search).get('club');
+  if (fromLink) {
+    S.homes = [...new Set(fromLink.split(',').map(c => c.trim().toUpperCase()).filter(Boolean))].slice(0, 8);
+    S.clubOpen = false;
+    try { window.history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
+  }
+  if (S.smode !== 'cup') S.smode = 'fis';
+  delete S.home;
+  $('q').value = S.q || ''; $('custom').value = S.custom || ''; $('raceUrl').value = S.url || ''; $('raw').value = S.raw || ''; $('relayUrl').value = S.relay || '';
+  const get = (u, as) => fetch(u).then(r => { if (!r.ok) throw new Error(r.status); return as === 'json' ? r.json() : r.text(); });
+  Promise.all([get('races.txt'), get('athletes.json', 'json').catch(() => ({ athletes: [] }))])
+    .then(([t, a]) => {
+      seed = RP.parseSeed(t);
+      seed.forEach(r => { r.srv = +r.srv || 0; r.updated = +r.updated || 0; });
+      (a.athletes || []).forEach(x => { x.checked = x.checked || a.checked; seedAth[rkey(x)] = x; });
+      loaded = true; render();
+    })
+    .catch(() => { $('title').textContent = 'Results could not load'; $('meta').textContent = 'Reload the page to try again.'; });
+  initDb();
+}
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => JSON.parse(JSON.stringify(S)));
+if (hot && hot.ready) hot.ready(start); else start(hot && hot.data || {});
+}
+</script>
+</body>
+</html>
