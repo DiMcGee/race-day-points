@@ -4,22 +4,26 @@ const clean = s => s.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&
 const get = async u => { const r = await fetch(u, { headers: HEAD, signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error(`${r.status} ${u}`); return r.text(); };
 export const calendarUrl = (nation, month) => `https://www.fis-ski.com/DB/alpine-skiing/calendar-results.html?eventselection=&place=&sectorcode=AL&seasoncode=2027&categorycode=&disciplinecode=&gendercode=&racedate=&racecodex=&nationcode=${nation}&seasonmonth=${month}&saveselection=-1&seasonselection=`;
 
+// Events on a FIS calendar page: every cell of an event's row links to its event-details page.
+export function calendarEvents(html) {
+  const by = new Map();
+  for (const m of html.matchAll(/<a\b[^>]*href="([^"]*event-details[^"]*eventid=(\d+)[^"]*)"[^>]*>([\s\S]*?)<\/a>/gi)) {
+    if (!by.has(m[2])) by.set(m[2], []);
+    by.get(m[2]).push(clean(m[3]));
+  }
+  return [...by].map(([id, texts]) => ({
+    id, texts,
+    dates: texts.find(t => /^\d{2}(-\d{2})? [A-Z][a-z]{2} \d{4}$|^\d{2} [A-Z][a-z]{2}-\d{2} [A-Z][a-z]{2} \d{4}$/.test(t)) || '',
+    place: (texts.map(t => /^(.+?) \(([A-Z]{3})\)$/.exec(t)).find(Boolean) || [])[1] || '',
+    nation: (texts.map(t => /^(.+?) \(([A-Z]{3})\)$/.exec(t)).find(Boolean) || [])[2] || '',
+    cats: (texts.find(t => /\([A-Z]{3}\) /.test(t)) || '').replace(/^.*?\([A-Z]{3}\)\s*/, '')
+  }));
+}
+
 if (process.argv[2] === 'explore') {
   for (const month of ['12-2026', '01-2027', '02-2027', '03-2027', '04-2027']) {
-    const h = await get(calendarUrl('CAN', month));
-    const places = new Set([...h.matchAll(/>\s*([^<>]{2,40}?) \((CAN)\)\s*</g)].map(m => m[1].trim()));
-    const cats = new Set([...h.matchAll(/\(CAN\)\s*([A-Z]{2,4}(?:\s*•\s*[A-Z]{2,4})*)/g)].map(m => m[1]));
-    console.log('PLACES', month, [...places].join(' | '), '|| CATS', [...cats].join(' | '));
+    const evs = calendarEvents(await get(calendarUrl('CAN', month)));
+    console.log('MONTH', month, evs.length, 'events:', evs.map(e => `${e.id} ${e.dates} ${e.place} (${e.nation}) ${e.cats}`).join(' || '));
   }
   process.exit(0);
-  const html = await get(calendarUrl('CAN', process.argv[3] || '01-2027'));
-  console.log('calendar bytes', html.length);
-  const links = [...html.matchAll(/<a\b[^>]*href="([^"]*event-details[^"]*)"[^>]*>([\s\S]*?)<\/a>/gi)];
-  console.log('event-details links', links.length);
-  for (const m of links.slice(0, 6)) console.log('EVENT', m[1].replace(/&amp;/g, '&'), '|', clean(m[2]).slice(0, 220));
-  const ev = /eventid=(\d+)/.exec(links[0] ? links[0][1] : '') || [null, '64167'];
-  const d = await get(`https://www.fis-ski.com/DB/general/event-details.html?sectorcode=AL&eventid=${ev[1]}&seasoncode=2027`);
-  const races = [...d.matchAll(/<a\b[^>]*href="([^"]*raceid=\d+[^"]*)"[^>]*>([\s\S]*?)<\/a>/gi)];
-  console.log('event', ev[1], 'bytes', d.length, 'race links', races.length);
-  for (const m of races.slice(0, 6)) console.log('RACE', m[1].replace(/&amp;/g, '&').slice(0, 140), '|', clean(m[2]).slice(0, 200));
 }
