@@ -1,6 +1,6 @@
 {
   "name": "Race Day Points",
-  "short_name": "Race Points",
+  "short_name": "Race Day Points",
   "description": "FIS scores, race penalties and next-list estimates for ski racers.",
   "start_url": "./",
   "scope": "./",
