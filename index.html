@@ -76,6 +76,7 @@ select,input[type=search],input[type=text],textarea{width:100%;min-height:44px;p
 .lv{display:inline-flex;align-items:center;gap:6px;padding:1px 10px;border-radius:999px;background:var(--red);color:#fff;font:700 15px/1.6 "Barlow Condensed",sans-serif;letter-spacing:.06em}
 .lv::before{content:"";width:7px;height:7px;border-radius:50%;background:#fff;animation:blink 1.6s infinite}
 .lv.old{background:rgba(255,255,255,.2)}.lv.old::before{animation:none}
+.lv.soon{background:#fff;color:var(--board)}.lv.soon::before{animation:none;background:var(--board)}
 @keyframes blink{50%{opacity:.25}}
 .pill .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-left:7px;vertical-align:1px;box-shadow:0 0 0 2px rgba(255,255,255,.7)}
 .upd{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.55);background:none;color:#fff;font-weight:600;cursor:pointer}
@@ -379,12 +380,18 @@ function fromDoc(d){
 }
 
 // A race added here replaces the built-in copy, unless the built-in one is already official on FIS.
+// A start list loaded ahead of time (placeholder) steps aside once live timing has the real race.
 function races(){
   const mine = new Map(added.map(r => [r.id, r]));
-  return seed.map(r => r.status !== 'official' && mine.has(r.id) ? mine.get(r.id) : r)
+  const all = seed.map(r => r.status !== 'official' && mine.has(r.id) ? mine.get(r.id) : r)
     .concat(added.filter(r => !seed.some(s => s.id === r.id)));
+  const real = new Set(all.filter(r => !r.placeholder).map(slot));
+  return all.filter(r => !r.placeholder || !real.has(slot(r)));
 }
 const skey = r => (r.name || 'Race').toUpperCase().trim() + '|' + (r.resort || '').toUpperCase().trim();
+const slot = r => [skey(r), RP.raceDate(r).key, (r.gender || '').toUpperCase(), RP.disc(r.event).code].join('|');
+const started = r => res(r).state !== 'pre';
+const startClock = r => { const m = /(\d{1,2}:\d{2})\s*(AM|PM)/i.exec(r.start || ''); return m ? m[1] + ' ' + m[2].toUpperCase() : ''; };
 const sortKey = r => { const d = RP.raceDate(r); const m = /(\d+):(\d+)\s*(AM|PM)/i.exec(r.start || ''); const h = m ? (+m[1] % 12 + (/p/i.test(m[3]) ? 12 : 0)) * 60 + +m[2] : 0; return d.key + String(h).padStart(5, '0'); };
 function groups(){
   const m = new Map();
@@ -449,7 +456,7 @@ function render(){
   if (!genders.includes(S.gender)) S.gender = genders[0];
   const gr = g.races.filter(r => (r.gender || 'Open') === S.gender);
   if (S.day === 'series' && gr.length < 2) S.day = '';
-  if (S.day !== 'series' && !gr.some(r => r.id === S.day)) S.day = gr[gr.length - 1].id;
+  if (S.day !== 'series' && !gr.some(r => r.id === S.day)) { const go = gr.filter(started); S.day = (go.length ? go : gr)[(go.length ? go : gr).length - 1].id; }
 
   $('title').textContent = g.name;
   $('meta').textContent = [title(g.resort), [...new Set(g.races.map(r => r.event))].join(' and '), dateRange(g)].filter(Boolean).join(' · ');
@@ -457,7 +464,7 @@ function render(){
     + `<button type="button" class="pill add" data-add="1" aria-pressed="${S.add}">+ Add a race</button>`;
   $('genderSeg').hidden = genders.length < 2;
   $('genderSeg').innerHTML = genders.map(x => `<button type="button" data-gender="${esc(x)}" aria-pressed="${x === S.gender}">${esc(x)}</button>`).join('');
-  $('dayRow').innerHTML = gr.map(r => `<button type="button" class="pill" data-day="${esc(r.id)}" aria-pressed="${S.day === r.id}">${esc(RP.raceDate(r).label)}<span>${esc(RP.disc(r.event).code)}</span>${res(r).live ? '<i class="dot" title="Live"></i>' : ''}</button>`).join('')
+  $('dayRow').innerHTML = gr.map(r => `<button type="button" class="pill" data-day="${esc(r.id)}" aria-pressed="${S.day === r.id}">${esc(RP.raceDate(r).label)}<span>${esc(RP.disc(r.event).code)}</span>${res(r).live && started(r) ? '<i class="dot" title="Live"></i>' : ''}</button>`).join('')
     + (gr.length > 1 ? `<button type="button" class="pill" data-day="series" aria-pressed="${S.day === 'series'}">Series</button>` : '');
 
   const allClubs = [...new Set(races().flatMap(r => r.racers.map(x => x.club)).filter(Boolean))]
@@ -514,6 +521,11 @@ function liveText(race, R){
     run2: `Run 2 · ${done2} down, ${R.waiting2} to go` }[R.state] || 'Live';
 }
 function liveStrip(race, R){
+  if (R.state === 'pre') {
+    const first = startClock(race);
+    return `<span class="lv soon">START LIST</span><span>${first ? 'First racer at ' + esc(first) : 'Not started yet'}${race.placeholder ? ' · results show here once live timing posts the race' : ''}</span>`
+      + (race.placeholder ? '' : `<button type="button" class="upd" data-update="${esc(race.id)}">${relayUrl() ? 'Refresh now' : 'Update'}</button>`);
+  }
   const at = race.srv || race.updated, stale = at ? Date.now() - at > 20 * 60000 : false;
   const day = at && new Date(at).toDateString() !== new Date().toDateString() ? new Date(at).toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' : '';
   const when = at ? 'as of ' + day + clock(at) : '';
@@ -560,8 +572,9 @@ function renderDay(g, race){
   }
 
   const rows = R.rows.filter(r => (!S.cls || r.cls === S.cls) && clubOk(r.club) && match(r.name, r.bib, r.club));
-  const status = live ? '<span class="badge live">Live</span>' : race.status === 'official' ? '<span class="badge ok">Official on FIS</span>' : '<span class="badge">Unofficial</span>';
-  $('count').innerHTML = `${status} ${rows.length} of ${R.rows.length} racers · tap a racer for their scorecard · <a href="https://www.live-timing.com/race2.php?r=${encodeURIComponent(race.id)}">live timing</a>${race.fis ? ` · <a href="https://www.fis-ski.com/DB/general/results.html?sectorcode=AL&raceid=${encodeURIComponent(race.fis)}">FIS results</a>` : ''}`;
+  const status = R.state === 'pre' ? '<span class="badge">Start list</span>' : live ? '<span class="badge live">Live</span>' : race.status === 'official' ? '<span class="badge ok">Official on FIS</span>' : '<span class="badge">Unofficial</span>';
+  const ltUrl = race.placeholder ? 'https://www.live-timing.com/races.php' : 'https://www.live-timing.com/race2.php?r=' + encodeURIComponent(race.id);
+  $('count').innerHTML = `${status} ${rows.length} of ${R.rows.length} racers · tap a racer for their scorecard · <a href="${ltUrl}">live timing</a>${race.fis ? ` · <a href="https://www.fis-ski.com/DB/general/results.html?sectorcode=AL&raceid=${encodeURIComponent(race.fis)}">FIS results</a>` : ''}`;
   $('rows').innerHTML = rows.map(r => rowDay(r, race, R.disc.code, dk)).join('') || '<li class="empty">No racers match.</li>';
   exportRows = rows.map(r => ({ Rank: r.est != null ? (r.projected ? '≈' : '') + r.rank : r.wait1 ? 'to run' : (r.r1.t != null ? r.r2.s : r.r1.s), Racer: r.name, Club: r.club, Class: r.cls, Bib: r.bib, Time: (r.projected ? '≈' : '') + T(r.est), 'Race points': P(r.rp), Score: (r.projected ? '≈' : '') + P(r.result), 'List points': P(r.fp), 'vs list': r.delta == null ? '' : P(r.delta) }));
 }
@@ -602,7 +615,7 @@ function fisStandings(gr){
 
 function renderSeries(g, grAll){
   const discs = [...new Set(grAll.map(r => RP.disc(r.event).code))];
-  if (!discs.includes(S.sdisc)) S.sdisc = RP.disc(grAll[grAll.length - 1].event).code;
+  if (!discs.includes(S.sdisc)) S.sdisc = RP.disc(([...grAll].reverse().find(started) || grAll[grAll.length - 1]).event).code;
   $('discSeg').hidden = discs.length < 2;
   $('discSeg').innerHTML = discs.map(c => `<button type="button" data-sdisc="${esc(c)}" aria-pressed="${c === S.sdisc}">${esc(c)}</button>`).join('');
   const gr = grAll.filter(r => RP.disc(r.event).code === S.sdisc);
@@ -905,7 +918,7 @@ let refreshing = false;
 async function tick(){
   if (refreshing || document.hidden || !relayUrl() || !loaded) return;
   const ids = new Set();
-  [S.day, S.open && S.open.race].forEach(id => { const rc = id && races().find(r => r.id === id); if (rc && res(rc).live) ids.add(rc.id); });
+  [S.day, S.open && S.open.race].forEach(id => { const rc = id && races().find(r => r.id === id); if (rc && res(rc).live && !rc.placeholder) ids.add(rc.id); });
   if (!ids.size) return;
   refreshing = true;
   try { for (const id of ids) await fetchRace(id, true); } finally { refreshing = false; }
