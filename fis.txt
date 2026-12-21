@@ -1,0 +1,6 @@
+# Races to add straight from FIS's official results: for FIS races that aren't on live-timing.com
+# (timed with Vola, shown on FIS live results, or no live timing at all).
+# One FIS results link or FIS race id per line, for example:
+#   https://www.fis-ski.com/DB/general/results.html?sectorcode=AL&raceid=135290
+# The bot adds each race once FIS's points for it are valid (usually a day or two after the race).
+# Times, scores and nations only: FIS doesn't publish clubs or classes.

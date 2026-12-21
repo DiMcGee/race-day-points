@@ -714,7 +714,7 @@ function renderDay(g, race){
   const lands = `<span class="k">Lands on</span><b>${nextL ? ord(nextL.n) + ' FIS list' : 'Next FIS list'}</b><span class="s">${nextL ? 'out ' + short(nextL.published) + ', used from ' + short(nextL.from) : ''}</span>`;
   $('board').innerHTML = w
     ? `<div><span class="k">${live ? 'Penalty so far' : 'Race penalty'}</span><span class="v">${P(R.applied)}</span>
-      <span class="s">${P(R.calc)}${R.adder ? ' + ' + P(R.adder) + ' adder' : ''}${R.minApplied ? ', raised to the ' + P(R.min) + ' minimum' : ' · min ' + P(R.min)}</span></div>
+      <span class="s">${R.given ? 'from FIS\'s official results' : `${P(R.calc)}${R.adder ? ' + ' + P(R.adder) + ' adder' : ''}${R.minApplied ? ', raised to the ' + P(R.min) + ' minimum' : ' · min ' + P(R.min)}`}</span></div>
       <div class="side"><span class="k">${live ? 'Leader' : 'Winner'}</span><b>${esc(w.name)}</b><span class="s">${w.projected ? '≈' : ''}${esc(T(w.est))}${live ? (w.projected ? ' if run 2 holds pace' : '') : ` · ${R.finishers} of ${R.starters} finished`}</span>
       ${lands}</div>`
     : `<div><span class="k">${live ? 'Penalty so far' : 'Race penalty'}</span><span class="v">-</span><span class="s">${live ? 'Starts with the first finishers' : 'Waiting for finishers'}</span></div><div class="side"><span class="k">${live ? 'On the start list' : 'Started'}</span><b>${live ? R.rows.length : R.starters}</b>${lands}</div>`;
@@ -747,7 +747,7 @@ function renderDay(g, race){
   $('listKey').hidden = !(live && R.rows.some(r => r.projected));
   $('listKey').innerHTML = `<span class="proj"><b>≈ Estimate</b>run 1 is in, run 2 still to come. Scored as if run 2 matches run 1.</span>`
     + `<span><b>No ≈</b>both runs done. Every score can still shift a little until the last racer is down.</span>`;
-  $('count').innerHTML = `${status} ${rows.length} of ${R.rows.length} racers · tap a racer for their scorecard · <a href="${ltUrl}">live timing</a>${race.fis ? ` · <a href="https://www.fis-ski.com/DB/general/results.html?sectorcode=AL&raceid=${encodeURIComponent(race.fis)}">FIS results</a>` : ''}`;
+  $('count').innerHTML = `${status} ${rows.length} of ${R.rows.length} racers · tap a racer for their scorecard${race.source === 'fis' ? '' : ` · <a href="${ltUrl}">live timing</a>`}${race.fis ? ` · <a href="https://www.fis-ski.com/DB/general/results.html?sectorcode=AL&raceid=${encodeURIComponent(race.fis)}">FIS results</a>` : ''}`;
   $('rows').innerHTML = rows.map(r => rowDay(r, race, R.disc.code, dk)).join('') || '<li class="empty">No racers match.</li>';
   exportRows = rows.map(r => ({ Rank: r.est != null ? (r.projected ? '≈' : '') + r.rank : r.wait1 ? 'to run' : (r.r1.t != null ? r.r2.s : r.r1.s), Racer: r.name, Club: r.club, Class: r.cls, Bib: r.bib, Time: (r.projected ? '≈' : '') + T(r.est), 'Race points': P(r.rp), Score: (r.projected ? '≈' : '') + P(r.result), 'List points': P(r.fp), 'vs list': r.delta == null ? '' : P(r.delta) }));
 }

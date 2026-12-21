@@ -23,7 +23,7 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync, unlinkSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { checkOfficial } from './official.mjs';
+import { checkOfficial, importListed } from './official.mjs';
 
 const RP = createRequire(import.meta.url)('../calc.js');
 const MIN = 60000;
@@ -183,7 +183,7 @@ function retire() {
 }
 
 // First, official results: any race FIS has posted since the last run is checked against ours (relay/official.mjs).
-try { if (await checkOfficial(log)) dirty = true; } catch (e) { log('official results check failed: ' + e.message); }
+try { if (await checkOfficial(log)) dirty = true; if (await importListed(log)) dirty = true; } catch (e) { log('official results check failed: ' + e.message); }
 
 while (Date.now() - t0 < RUN_FOR) {
   await checkMode();

@@ -70,6 +70,80 @@ export function compare(race, rows, level) {
   return { ok: fin.length > 0 && !problems.length, checked: fin.length, problems };
 }
 
+// ---- Races added straight from FIS's official results (any timing system: Vola, FIS live, no live timing at all).
+// fis.txt lists FIS race ids or FIS results links. Once FIS's points for a race are valid, it is built from the
+// results page: bib, name, nation, run times and status for everyone, with FIS's own penalty (the winner's points),
+// since FIS doesn't publish list points, clubs or classes there. It's only added if every finisher's FIS points
+// come out the same as FIS's.
+const TIME = /^(\d+:)?\d{1,2}\.\d{2}$/;
+const nameOf = s => { const m = /^([A-Z' -]*[A-Z])\s+(.+)$/.exec(s.trim()); return m && /[a-z]/.test(m[2]) ? m[1] + ', ' + m[2] : s.trim(); };
+const MONTHS = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
+
+export function buildFromFis(html, fisId) {
+  const t = clean(html);
+  const ev = /(Women's|Men's|Ladies')\s+(Giant Slalom|Slalom|Super[ -]G|Downhill|Alpine Combined)/i.exec(t);
+  const day = /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* (\d{1,2}), (\d{4})\b/.exec(t);
+  const place = clean((/<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(html) || [])[1] || '');
+  if (!ev || !day || !place) throw new Error(`FIS race ${fisId}: couldn't read the event, date or place`);
+  const event = ev[2].replace(/super[ -]g/i, 'Super G'), gender = /^men/i.test(ev[1]) ? 'Men' : 'Women';
+  const first = (/1st Run:\s*(\d{1,2}):(\d{2})/i.exec(t) || []);
+  const clock = first[1] ? `${(+first[1] % 12) || 12}:${first[2]} ${+first[1] >= 12 ? 'PM' : 'AM'}` : '';
+  const start = `${String(MONTHS[day[1]]).padStart(2, '0')}/${day[2].padStart(2, '0')}/${day[3]}${clock ? ' ' + clock : ''}`;
+  const twoRuns = !/super|downhill/i.test(event);
+  // Which section each athlete link sits in: finishers first, then "Did not finish 2nd run" and so on.
+  const heads = [...html.matchAll(/(Did not finish|Disqualified|Did not start|Not permitted to start|Did not qualify)\s+(1st|2nd)\s+run/gi)]
+    .map(m => ({ at: m.index, code: /finish/i.test(m[1]) ? 'DNF' : /disq/i.test(m[1]) ? 'DSQ' : /qualify/i.test(m[1]) ? 'DNQ' : 'DNS', run: m[2] === '1st' ? 1 : 2 }));
+  const links = [...html.matchAll(/<a\b[^>]*athlete-biography\.html[^>]*>/gi)].map(m => m.index);
+  const rows = resultRows(html).map((r, i) => ({ ...r, head: heads.filter(h => h.at < links[i]).pop() || null }));
+  const lines = [], seen = new Set();
+  let penalty = null;
+  for (const r of rows) {
+    const c = r.cells, yi = c.findIndex((x, k) => k >= 3 && /^(19|20)\d\d$/.test(x));
+    if (yi < 0) continue;
+    const fin = r.rank != null && /^\d+\.\d{2}$/.test(c[c.length - 1] || '');   // a rank and FIS points: a finisher
+    if (!fin && !r.head) continue;
+    const bib = fin ? r.bib : (c.find(x => /^\d{1,3}$/.test(x)) || '');
+    if (!bib || seen.has(bib)) continue;   // the podium cards at the top repeat the first three
+    const nameAt = fin ? 3 : c.findIndex(x => /[A-Za-z]{2}/.test(x));
+    const nat = c[yi + 1] || '', rest = c.slice(yi + 2), times = rest.filter(x => TIME.test(x));
+    let r1 = '', r2 = '', tt = '';
+    if (fin) {
+      if (!/^\d+\.\d{2}$/.test(rest[rest.length - 1] || '')) continue;
+      if (r.rank === 1 && penalty == null) penalty = rest[rest.length - 1];
+      r1 = times[0] || ''; r2 = twoRuns ? times[1] || '' : ''; tt = twoRuns ? times[2] || '' : times[0] || '';
+      if (!tt) continue;
+    } else if (r.head.run === 1) { r1 = r.head.code; r2 = twoRuns ? 'DNS' : ''; }
+    else { r1 = times[0] || ''; r2 = r.head.code; }
+    seen.add(bib);
+    lines.push([bib, nameOf(c[nameAt]), nat, '', '', 99999, r1, r2].concat(tt ? [tt] : []).join('|'));
+  }
+  if (penalty == null || !lines.length) throw new Error(`FIS race ${fisId}: no finishers read`);
+  const nation = (/\(([A-Z]{3})\)/.exec(place) || [])[1] || '';
+  return [`@race fis-${fisId}`, `name=${place.toUpperCase()}`, `event=${event}`, `gender=${gender}`, `resort=${place.toUpperCase()}`,
+    `region=${nation}`, `start=${start}`, 'status=official', `fis=${fisId}`, `codex=${codexOf(html)}`, `penalty=${penalty}`, 'source=fis', ...lines].join('\n') + '\n';
+}
+
+export async function importListed(log, file = 'races.txt', list = 'fis.txt') {
+  let ids;
+  try { ids = readFileSync(list, 'utf8').split(/\r?\n/).map(l => l.replace(/#.*/, '').trim()).map(l => (/raceid=(\d+)/i.exec(l) || /^(\d{5,7})$/.exec(l) || [])[1]).filter(Boolean); }
+  catch (e) { return false; }
+  let text = readFileSync(file, 'utf8'), changed = false;
+  const have = new Set(RP.parseSeed(text).map(r => r.fis).filter(Boolean));
+  for (const id of [...new Set(ids)].filter(id => !have.has(id))) {
+    try {
+      const html = await fisPage(id);
+      if (!isOfficial(html) || !pointsValid(html)) { log(`fis import: FIS race ${id} isn't official with valid points yet`); continue; }
+      const block = buildFromFis(html, id), race = RP.parseSeed(block)[0];
+      const c = compare(race, resultRows(html));
+      if (!c.ok) { log(`fis import: FIS race ${id}: ${c.problems.length} scores don't come out the same as FIS's, not added`); c.problems.slice(0, 8).forEach(p => log('  ' + p)); continue; }
+      text = text.replace(/\s*$/, '\n\n') + block; changed = true;
+      log(`fis import: added FIS race ${id} (${race.gender} ${race.event}, ${race.resort}, ${race.racers.length} racers), all ${c.checked} finishers match FIS`);
+    } catch (e) { log(`fis import: FIS race ${id}: ${e.message}`); }
+  }
+  if (changed) writeFileSync(file, text);
+  return changed;
+}
+
 function mark(text, id, fisId) {
   const start = text.indexOf(`@race ${id}\n`);
   if (start < 0) return text;
@@ -130,7 +204,11 @@ export async function checkOfficial(log, file = 'races.txt', now = Date.now()) {
 import { pathToFileURL } from 'node:url';
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const log = (...a) => console.log(...a), only = process.argv[2];
-  if (!only) { const changed = await checkOfficial(log); log(changed ? 'races.txt updated' : 'nothing changed'); }
+  if (!only) { const a = await checkOfficial(log), b = await importListed(log); log(a || b ? 'races.txt updated' : 'nothing changed'); }
+  else if (/^fis:/.test(only)) {
+    const id = only.slice(4), html = await fisPage(id), block = buildFromFis(html, id), race = RP.parseSeed(block)[0], c = compare(race, resultRows(html));
+    log(block.split('\n').slice(0, 16).join('\n')); log(`... ${race.racers.length} racers; finishers match FIS: ${c.ok} (${c.checked} checked)`, c.problems.slice(0, 5));
+  }
   else {
     const race = RP.parseSeed(readFileSync('races.txt', 'utf8')).find(r => r.id === only);
     if (!race || !race.fis) { log(`race ${only} needs a fis= id in races.txt for a dry run`); process.exit(1); }

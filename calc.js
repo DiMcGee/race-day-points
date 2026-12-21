@@ -242,6 +242,9 @@
     if (pointed < 3) { minH = Math.max(minH, 2 * maxH); minNote = 'Fewer than 3 racers with FIS points in the top-10 five, so the minimum is double the maximum value.'; }
     var withAdder = calc + level.adder * 100;
     var applied = Math.max(withAdder, minH);
+    // A race added from FIS's official results has no list points to work from: it carries FIS's own penalty.
+    var given = race.penalty != null && race.penalty !== '' ? parsePts(String(race.penalty)) : null;
+    if (given != null) applied = given;
 
     fin.forEach(function (r) {
       r.result = r.rp + applied;
@@ -258,7 +261,7 @@
       race: race, disc: D, F: F, maxH: maxH, To: To, level: level,
       A: A, B: B, C: C, Alist: Alist, Blist: Blist,
       calc: calc, adder: level.adder * 100, withAdder: withAdder, min: minH, applied: applied,
-      minApplied: applied > withAdder, minNote: minNote,
+      minApplied: given == null && applied > withAdder, minNote: minNote, given: given != null,
       rows: rows, ranked: fin.length, finishers: fin.filter(function (r) { return !r.projected; }).length,
       starters: rows.filter(function (r) { return r.started; }).length,
       live: live, state: live ? (race.state || 'run2') : 'done', pace: k, paceFrom: m,

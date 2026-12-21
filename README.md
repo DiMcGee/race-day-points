@@ -52,6 +52,12 @@ From 6 PM on race day, the bot checks FIS for each unofficial race at the start 
 
 To check any day: **Actions** › **Official results** › **Run workflow**. Put a race number in the box to only compare that race with FIS and see what it found.
 
+## Adding a race from FIS (any timing system)
+
+For a FIS race that isn't on live-timing.com (timed with Vola, shown on FIS live results, or no live timing), add its FIS results link to `fis.txt`. Once FIS's points are valid, the bot (or **Actions** › **Official results** › **Run workflow**) builds the race from FIS's official results: bib, name, nation, run times and statuses, with FIS's own penalty (`penalty=` in `races.txt`, shown as "from FIS's official results"). It's only added if every finisher's FIS points come out the same as FIS's. Clubs, classes and list points aren't on FIS's results page, so those races have no club flags, class filters or next-list estimates.
+
+To preview one without changing anything: run **Official results** with `fis:<FIS race id>` in the box.
+
 ## After an event
 
 1. Save each race's final results into `races.txt` (in place of any `placeholder=1` start list), so the site no longer depends on its live feed.
