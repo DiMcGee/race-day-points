@@ -757,7 +757,7 @@ function rowDay(r, race, D, dk){
   const ol = outlook(k, D, dk), E = proj ? ' class="est"' : '';
   const nx = ol && ol.pNext.pts != null && r.fp != null && ol.pNext.pts !== r.fp ? `<small class="nx">next list ${proj ? '≈' : ''}${P(ol.pNext.pts)}</small>` : '';
   const rk = has
-    ? `<b${E}>${S.cls ? r.clsRank : r.rank}</b><small>${S.cls ? ord(r.rank) + ' overall' : esc(r.cls) + ' ' + ord(r.clsRank)}</small>`
+    ? `<b${E}>${S.cls ? r.clsRank : r.rank}</b><small>${S.cls ? ord(r.rank) + ' overall' : r.cls ? esc(r.cls) + ' ' + ord(r.clsRank) : ''}</small>`
     : r.wait1 ? '<b>-</b><small>to run</small>'
     : `<b>${esc(r.r1.t != null ? r.r2.s : r.r1.s)}</b><small>run ${r.r1.t != null ? 2 : 1}</small>`;
   const line = fin ? `${T(r.total)} · ${T(r.r1.t)} + ${T(r.r2.t)}${r.behind ? ' · +' + T(r.behind) : ''}`
@@ -765,7 +765,7 @@ function rowDay(r, race, D, dk){
     : r.wait1 ? 'Still to run'
     : (r.r1.t != null ? 'Run 1 ' + T(r.r1.t) : 'No finish');
   const pts = has
-    ? `<b${E}>${P(r.result)}</b>${r.delta != null ? `<span class="chip${r.delta < 0 ? ' up' : ''}">${r.delta < 0 ? '−' + P(-r.delta) + ' better' : '+' + P(r.delta)}</span><small>list ${P(r.fp)}</small>` : '<small>first FIS score</small>'}${nx}`
+    ? `<b${E}>${P(r.result)}</b>${r.delta != null ? `<span class="chip${r.delta < 0 ? ' up' : ''}">${r.delta < 0 ? '−' + P(-r.delta) + ' better' : '+' + P(r.delta)}</span><small>list ${P(r.fp)}</small>` : (race.source === 'fis' ? '' : '<small>first FIS score</small>')}${nx}`
     : `<b class="na">-</b>${r.fp != null ? `<small>list ${P(r.fp)}</small>` : ''}${nx}`;
   return `<li class="row${home ? ' home' : ''}${has ? '' : r.wait1 ? ' wait' : ' out'}${proj ? ' proj' : ''}" data-k="${esc(k)}" data-r="${esc(race.id)}" tabindex="0"><div class="rk">${rk}</div>
     <div class="who"><b>${flagOf(r.club)}${esc(r.name)}</b><span>${tag(r)}</span><span>${line}</span></div>
