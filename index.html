@@ -83,6 +83,7 @@ select,input[type=search],input[type=text],textarea{width:100%;min-height:44px;p
 .board .side b{font:600 19px/1.15 "Barlow Condensed",sans-serif;overflow-wrap:anywhere}
 .board .side .s{margin-top:0}
 .board .side .s+.k,.board .side b+.k{margin-top:8px}
+#liveRow small{display:block;margin-top:1px;font-size:13px;opacity:.85;font-variant-numeric:tabular-nums}
 #liveRow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px 10px;margin-top:12px;font-size:14px;line-height:1.35;color:var(--soft)}
 #liveRow:empty{display:none}
 .lv{display:inline-flex;align-items:center;gap:6px;padding:1px 10px;border-radius:999px;background:var(--red);color:#fff;font:700 15px/1.6 "Barlow Condensed",sans-serif;letter-spacing:.06em}
@@ -118,7 +119,10 @@ select,input[type=search],input[type=text],textarea{width:100%;min-height:44px;p
 <main class="wrap">
 <style>
 .card{margin-top:16px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
-.card summary{min-height:48px;padding:12px 16px;font-weight:600;cursor:pointer}
+.card summary{min-height:48px;padding:12px 16px;font-weight:600;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.card summary::-webkit-details-marker{display:none}
+.card summary::after{content:"";flex:none;width:9px;height:9px;margin:0 4px 5px 0;border:solid currentColor;border-width:0 2.5px 2.5px 0;transform:rotate(45deg);transition:transform .2s}
+.card[open]>summary::after{margin:5px 4px 0 0;transform:rotate(-135deg)}
 .card .in{padding:0 16px 16px}
 .eq{margin:4px 0;font:600 22px/1.25 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
 .card h3{margin:18px 0 6px;font-size:19px}
@@ -152,8 +156,14 @@ tr.sum td{font-weight:600;border-bottom:0}
 
 <details class="card" id="statsCard" hidden>
 <style>
-#statsCard summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}
+#statsCard>summary{background:var(--tint);border-radius:13px}
+#statsCard[open]>summary{border-radius:13px 13px 0 0;border-bottom:1px solid var(--line);margin-bottom:12px}
+#statsCard>summary::after{border-color:var(--blue)}
+.st-head{display:flex;flex-direction:column;gap:2px;min-width:0}
 #statsTease{font-weight:400;font-size:15px;color:var(--mute)}
+.more{margin-left:auto;font-size:15px;color:var(--blue);white-space:nowrap}
+.more::before{content:"See all"}
+#statsCard[open] .more::before{content:"Less"}
 .st{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:2px 12px;padding:12px 0;border-top:1px solid var(--line)}
 .st:first-child{border-top:0;padding-top:2px}
 .st .meta{margin-left:8px;font-size:15px;color:var(--mute);font-variant-numeric:tabular-nums}
@@ -163,7 +173,7 @@ tr.sum td{font-weight:600;border-bottom:0}
 .bar i{display:block;height:100%;border-radius:4px;background:var(--mute)}
 .bar i.up{background:var(--blue)}
 </style>
-<summary>Race stats<span id="statsTease"></span></summary>
+<summary><span class="st-head"><span>Race stats</span><span id="statsTease"></span></span><span class="more" aria-hidden="true"></span></summary>
 <div class="in" id="statsBody"></div>
 </details>
 
@@ -365,7 +375,7 @@ const an = D => /^(SL|SG|AC)$/.test(D) ? 'an' : 'a';
 const short = key => { const t = RP.dayT(key); if (!isFinite(t)) return key || ''; const d = new Date(t); return MONS[d.getUTCMonth()] + ' ' + d.getUTCDate(); };
 const PREF = 'rdp.prefs.v1', LOCAL = 'rdp.races.v1', LOCALA = 'rdp.athletes.v1';
 const inArtifact = !!(window.claude && window.claude.use);
-const S = { series:'', gender:'', day:'', q:'', cls:'', club:'', smode:'fis', sdisc:'', scale:'wc', custom:'', byClass:false, levels:{}, homes:[], clubOpen:false, add:false, url:'', raw:'', open:null };
+const S = { series:'', gender:'', day:'', q:'', cls:'', club:'', smode:'fis', sdisc:'', scale:'wc', custom:'', byClass:false, levels:{}, homes:[], clubOpen:false, statsOpen:false, add:false, url:'', raw:'', open:null };
 const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const feedUrl = id => `https://www.live-timing.com/includes/aj_race.php?r=${encodeURIComponent(id)}&&m=1&u=0`;
 let seed = [], added = [], seedAth = {}, dbAth = {}, db = null, loaded = false, exportRows = [], lastFocus = null;
@@ -448,8 +458,24 @@ let feeds = new Map(), feedList = [], feedAt = 0;
 async function getText(u){
   const r = await fetch(u + (u.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store' });
   if (!r.ok) throw new Error(r.status);
+  const lm = Date.parse(r.headers.get('Last-Modified') || '');   // when GitHub last published the site
+  if (lm > siteAt) siteAt = lm;
   return r.text();
 }
+// The bot publishes at most every 6 minutes while racing (GitHub Pages rebuilds about 10 times an hour),
+// and every 10 between runs. Counts down from the last publish; after that, "any moment" for 5 minutes.
+const PUBLISH_EVERY = 6 * 60000, QUIET_EVERY = 10 * 60000;
+let siteAt = 0;
+function nextIn(every){
+  const base = siteAt || Math.max(0, ...[...feeds.values()].map(r => r.srv || 0));
+  if (!base) return '';
+  const left = base + every - Date.now();
+  if (left <= 0) return left > -5 * 60000 ? 'next update any moment' : '';
+  const sec = Math.ceil(left / 1000);
+  return 'next update in ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+}
+const nxText = el => { const t = nextIn(+el.dataset.every); return t ? (el.dataset.sep ? ' · ' : '') + t : ''; };
+setInterval(() => { if (!document.hidden) document.querySelectorAll('.nx').forEach(el => { el.textContent = nxText(el); }); }, 1000);
 async function loadFeeds(all){
   if (inArtifact) return false;
   if (all || Date.now() - feedAt > 2 * 60000) {
@@ -610,8 +636,8 @@ function filtersFor(classes, clubs){
 function liveText(race, R){
   const done1 = R.rows.filter(r => r.r1.t != null || (r.r1.s && r.r1.s !== 'DNS')).length;
   const done2 = R.rows.filter(r => r.r2.t != null || (r.r2.s && r.r2.s !== 'DNS')).length;
-  return { pre: 'Start list is up', run1: `Run 1 · ${done1} down, ${R.waiting1} to go`, between: 'Between runs',
-    run2: `Run 2 · ${done2} down, ${R.waiting2} to go` }[R.state] || 'Live';
+  return { pre: 'Start list is up', run1: R.waiting1 ? `Run 1 · ${done1} down, ${R.waiting1} to go` : 'Run 1 done · run 2 up next', between: 'Between runs',
+    run2: R.waiting2 ? `Run 2 · ${done2} down, ${R.waiting2} to go` : 'Run 2 done · everyone is down' }[R.state] || 'Live';
 }
 function liveStrip(race, R){
   const auto = race.source === 'feed';
@@ -627,8 +653,8 @@ function liveStrip(race, R){
   const at = race.srv || race.updated, stale = at ? Date.now() - at > 20 * 60000 : false;
   const day = at && new Date(at).toDateString() !== new Date().toDateString() ? new Date(at).toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' : '';
   const when = at ? 'as of ' + day + clock(at) : '';
-  const how = auto ? ' · updates by itself every few minutes' : '';
-  return `<span class="lv${stale ? ' old' : ''}">LIVE</span><span>${esc(liveText(race, R))}${when ? ' · ' + esc(when) : ''}${how}</span>` + btn;
+  const nx = auto ? `<span class="nx" data-every="${R.state === 'between' ? QUIET_EVERY : PUBLISH_EVERY}"${when ? ' data-sep="1"' : ''}></span>` : '';
+  return `<span class="lv${stale ? ' old' : ''}">LIVE</span><span>${esc(liveText(race, R))}<small>${esc(when)}${nx}</small></span>` + btn;
 }
 
 // Race stats: how many beat their FIS points, how many didn't finish, and what one second costs.
@@ -653,6 +679,7 @@ function renderDay(g, race){
   filtersFor(R.classes, clubs);
   $('how').hidden = !w; $('statsCard').hidden = !w;
   $('liveRow').innerHTML = live ? liveStrip(race, R) : '';
+  $('liveRow').querySelectorAll('.nx').forEach(el => { el.textContent = nxText(el); });
   if (w) renderStats(R);
   const lands = `<span class="k">Lands on</span><b>${nextL ? ord(nextL.n) + ' FIS list' : 'Next FIS list'}</b><span class="s">${nextL ? 'out ' + short(nextL.published) + ', used from ' + short(nextL.from) : ''}</span>`;
   $('board').innerHTML = w
@@ -1084,6 +1111,8 @@ async function initDb(){
 
 function start(d){
   Object.assign(S, loadPrefs(), { series: '', day: '', sdisc: '' }, d || {});   // each visit opens on today's race; women/men, clubs and settings are remembered
+  $('statsCard').open = !!S.statsOpen;   // stays the way this phone left it
+  $('statsCard').addEventListener('toggle', () => { if (S.statsOpen !== $('statsCard').open) { S.statsOpen = $('statsCard').open; savePrefs(); } });
   if (!Array.isArray(S.homes)) S.homes = [];
   // A shared link can open with clubs picked: ?club=SNOWV,RHST
   const fromLink = !inArtifact && new URLSearchParams(location.search).get('club');
