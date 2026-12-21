@@ -1,0 +1,133 @@
+// Race Day Points live updates, run by .github/workflows/live-timing.yml during race hours.
+//
+// Every minute it pulls live-timing.com's results feed for each race being watched and saves it to
+// feeds/<race>.txt, the same text the page reads when someone pastes results. feeds/index.txt lists
+// the saved races, and open pages check for newer copies every 30 seconds.
+//
+// It publishes (commits and pushes) at most every 6 minutes: GitHub Pages rebuilds a site about
+// 10 times an hour at most, so publishing more often would only get updates skipped.
+//
+// Races to watch come from live.txt, plus any start list in races.txt marked placeholder=1 whose
+// date is today: the script finds that race's number on live timing by itself, by checking the race
+// numbers created since the last one it saw (kept in feeds/probe.txt).
+
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { execSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+
+const RP = createRequire(import.meta.url)('../calc.js');
+const MIN = 60000;
+const RUN_FOR = (+process.env.RUN_MINUTES || 340) * MIN;           // the workflow stops a run at 355 minutes
+const PULL_EVERY = (+process.env.PULL_SECONDS || 60) * 1000;
+const PUBLISH_GAP = (+process.env.PUBLISH_MINUTES || 6) * MIN;
+const REFRESH = 10 * MIN;            // re-save a running race at least this often, so "as of" on the page stays current
+const PROBE_EVERY = 5 * MIN, PROBE_MISSES = 12, PROBE_MAX = 80;
+const TZ = 'America/Edmonton';
+const FEED_URL = process.env.FEED_URL || 'https://www.live-timing.com/includes/aj_race.php?r={id}&&m=1&u=0';
+const UA = 'Mozilla/5.0 (compatible; RaceDayPoints/1.0; +https://racedaypoints.ca)';
+const RUNNING = ['run1', 'between', 'run2'], WAITING = ['pre', ...RUNNING];
+
+const t0 = Date.now();
+const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const read = (p, d = '') => existsSync(p) ? readFileSync(p, 'utf8') : d;
+const idsIn = text => [...new Set(text.split(/\r?\n/).map(l => l.replace(/#.*/, '').trim()).filter(l => /^\d+$/.test(l)))];
+const sh = c => execSync(c, { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
+const today = () => process.env.TODAY || new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const up = s => String(s || '').toUpperCase().trim();
+const sameSlot = (a, b) => RP.raceDate(a).key === RP.raceDate(b).key && up(a.gender) === up(b.gender)
+  && RP.disc(a.event).code === RP.disc(b.event).code && (up(a.resort) === up(b.resort) || up(a.name) === up(b.name));
+const body = t => t.slice(t.indexOf('|') + 1);     // the feed without its first token, which is just the server clock
+
+// One race's results feed, or null if live timing has no race with that number (or didn't answer).
+async function grab(id) {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20000);
+  try {
+    const r = await fetch(FEED_URL.replace('{id}', id), { headers: { 'User-Agent': UA }, signal: ctl.signal });
+    if (!r.ok) return null;
+    let t = (await r.text()).trim();
+    const end = t.indexOf('|endC|');
+    if (end >= 0) t = t.slice(0, end + 6);
+    return new RegExp('\\|hID=' + id + '\\|').test(t) ? t : null;
+  } catch (e) { return null; } finally { clearTimeout(timer); }
+}
+
+mkdirSync('feeds', { recursive: true });
+const placeholders = RP.parseSeed(read('races.txt')).filter(r => r.placeholder);
+let watch = idsIn(read('live.txt')), index = idsIn(read('feeds/index.txt'));
+let probeFrom = parseInt(read('feeds/probe.txt', '0'), 10) || 0;
+const known = {}, lastBody = {}, lastSaved = {};
+for (const id of index) { const t = read(`feeds/${id}.txt`); if (t) { known[id] = RP.parseLiveTiming(t); lastBody[id] = body(t.trim()); } }
+let dirty = false, lastPublish = 0, lastProbe = 0;
+
+const pending = () => placeholders.filter(p => RP.raceDate(p).key === today() && !Object.values(known).some(r => sameSlot(r, p)));
+
+async function probe() {
+  const want = pending();
+  if (!want.length) return;
+  let id = probeFrom + 1, misses = 0, n = 0;
+  while (misses < PROBE_MISSES && n++ < PROBE_MAX) {
+    const t = await grab(id);
+    if (!t) { misses++; id++; continue; }
+    misses = 0; probeFrom = id;
+    const r = RP.parseLiveTiming(t), p = want.find(x => sameSlot(r, x));
+    if (p && !watch.includes(String(id))) {
+      log(`found race ${id}: ${r.name}, ${r.event} ${r.gender}, ${r.start}`);
+      watch.push(String(id)); known[id] = r;
+      writeFileSync('live.txt', read('live.txt').replace(/\s*$/, '\n') + `${id}   # found automatically: ${r.event} ${r.gender}, ${r.start}\n`);
+      dirty = true;
+    }
+    id++;
+    await sleep(300);
+  }
+  writeFileSync('feeds/probe.txt', probeFrom + '\n');
+}
+
+async function pull() {
+  for (const id of watch) {
+    const t = await grab(id);
+    if (!t) { log(`race ${id}: no results feed`); continue; }
+    const r = RP.parseLiveTiming(t), b = body(t);
+    known[id] = r;
+    if (b !== lastBody[id] || (RUNNING.includes(r.state) && Date.now() - (lastSaved[id] || 0) >= REFRESH)) {
+      writeFileSync(`feeds/${id}.txt`, t + '\n');
+      lastBody[id] = b; lastSaved[id] = Date.now(); dirty = true;
+      if (!index.includes(id)) { index.push(id); writeFileSync('feeds/index.txt', index.join('\n') + '\n'); }
+      log(`race ${id}: saved, ${r.state}, ${r.racers.filter(x => x.r1.t != null).length} run-1 times, ${r.racers.filter(x => x.r2.t > 0).length} run-2 times`);
+    }
+  }
+}
+
+function publish(force) {
+  if (!dirty || (!force && Date.now() - lastPublish < PUBLISH_GAP)) return;
+  try {
+    sh('git add live.txt feeds');
+    const msg = 'Live timing: ' + (watch.map(id => `${id} ${known[id] ? known[id].state : ''}`.trim()).join(', ') || 'stopped watching finished races');
+    if (sh('git diff --cached --name-only')) sh(`git commit -q -m ${JSON.stringify(msg)}`);
+    sh('git pull -q --rebase --autostash -X theirs origin main');
+    sh('git push -q origin HEAD:main');
+    lastPublish = Date.now(); dirty = false;
+    log('published');
+  } catch (e) { log('publish failed, trying again next time: ' + String(e.stderr || e.message).trim()); }
+}
+
+// A race finished on an earlier day needs no more watching: take it off live.txt (its saved results stay).
+function retire() {
+  const old = watch.filter(id => known[id] && known[id].state === 'done' && RP.raceDate(known[id]).key < today());
+  if (!old.length) return;
+  writeFileSync('live.txt', read('live.txt').split(/\r?\n/).filter(l => !old.includes(l.replace(/#.*/, '').trim())).join('\n'));
+  watch = watch.filter(id => !old.includes(id)); dirty = true;
+  log('finished, no longer watching: ' + old.join(', '));
+}
+
+while (Date.now() - t0 < RUN_FOR) {
+  watch = [...new Set([...watch, ...idsIn(read('live.txt'))])];
+  if (Date.now() - lastProbe >= PROBE_EVERY) { lastProbe = Date.now(); await probe(); }
+  await pull();
+  retire();
+  publish(false);
+  const waiting = watch.some(id => known[id] && WAITING.includes(known[id].state));
+  if (!waiting && !pending().length) { log('nothing racing now'); break; }
+  await sleep(PULL_EVERY);
+}
+publish(true);

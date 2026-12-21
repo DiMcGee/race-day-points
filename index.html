@@ -264,6 +264,7 @@ tr.sum td{font-weight:600;border-bottom:0}
 .why{display:grid;gap:8px;padding:16px;border-radius:14px;background:var(--tint);color:var(--ink)}
 .why h2{margin:0;font-family:"Barlow Condensed",sans-serif;font-size:21px;font-weight:700;line-height:1.15}
 .why p{font-size:15px}
+.linkish{background:none;border:0;padding:0;min-height:44px;font:inherit;font-weight:600;color:var(--blue);text-decoration:underline;cursor:pointer;text-align:left}
 </style>
 <div class="wrap">
 <p class="made"><b>Made by Mama McGee</b> for racers, parents and anyone who's ever been asked “what did I score?” and didn't know how to answer.</p>
@@ -285,6 +286,7 @@ tr.sum td{font-weight:600;border-bottom:0}
 </div>
 </details>
 <p id="dbNote"></p>
+<p id="freshWrap" class="fresh"><button type="button" class="linkish" id="freshBtn">Start fresh on this phone</button><br><span class="note">Clears your picked clubs, races you added and settings here. The built-in races stay.</span></p>
 </div>
 </footer>
 
@@ -379,19 +381,70 @@ function fromDoc(d){
   return r;
 }
 
-// A race added here replaces the built-in copy, unless the built-in one is already official on FIS.
+// Which copy of a race to show: the built-in one (races.txt), the copy GitHub pulls from live timing
+// during race hours (feeds/), or one added on this phone, whichever has the newest results.
+// A built-in race that is already official on FIS always stays as it is.
 // A start list loaded ahead of time (placeholder) steps aside once live timing has the real race.
 function races(){
   const mine = new Map(added.map(r => [r.id, r]));
-  const all = seed.map(r => r.status !== 'official' && mine.has(r.id) ? mine.get(r.id) : r)
-    .concat(added.filter(r => !seed.some(s => s.id === r.id)));
-  const real = new Set(all.filter(r => !r.placeholder).map(slot));
-  return all.filter(r => !r.placeholder || !real.has(slot(r)));
+  const newest = (...l) => l.filter(Boolean).reduce((a, b) => (b.srv || 0) > (a.srv || 0) ? b : a);
+  const base = seed.map(r => {
+    if (r.status === 'official') return r;
+    const f = feeds.get(r.id);
+    if (f && !f.fis) f.fis = r.fis;
+    return newest(r, f, mine.get(r.id));
+  });
+  const all = base.concat([...feeds.values()].filter(f => !seed.some(s => s.id === f.id)).map(f => newest(f, mine.get(f.id))),
+    added.filter(r => !seed.some(s => s.id === r.id) && !feeds.has(r.id)));
+  const real = all.filter(r => !r.placeholder);
+  return all.filter(r => {
+    if (!r.placeholder) return true;
+    const m = real.find(o => sameSlot(o, r));
+    if (m) { m.name = r.name; m.resort = r.resort; }       // keep the real race in the same event as its start list
+    return !m;
+  });
 }
 const skey = r => (r.name || 'Race').toUpperCase().trim() + '|' + (r.resort || '').toUpperCase().trim();
-const slot = r => [skey(r), RP.raceDate(r).key, (r.gender || '').toUpperCase(), RP.disc(r.event).code].join('|');
+const up = s => String(s || '').toUpperCase().trim();
+const sameSlot = (a, b) => RP.raceDate(a).key === RP.raceDate(b).key && up(a.gender) === up(b.gender) && RP.disc(a.event).code === RP.disc(b.event).code
+  && (up(a.resort) === up(b.resort) || up(a.name) === up(b.name));
 const started = r => res(r).state !== 'pre';
 const startClock = r => { const m = /(\d{1,2}:\d{2})\s*(AM|PM)/i.exec(r.start || ''); return m ? m[1] + ' ' + m[2].toUpperCase() : ''; };
+// Has the scheduled first start passed? Race times are local, like the phone's clock.
+const startDue = r => {
+  const m = /(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})\s*(AM|PM)/i.exec(r.start || '');
+  return !!m && Date.now() >= new Date(+m[3], +m[1] - 1, +m[2], +m[4] % 12 + (/p/i.test(m[6]) ? 12 : 0), +m[5]).getTime();
+};
+
+// ---- live results from GitHub ----
+// During race hours a GitHub workflow (relay/live.mjs) saves live timing's results feed to feeds/<race>.txt
+// and lists the races in feeds/index.txt. Open pages check for newer copies every 30 seconds.
+let feeds = new Map(), feedList = [], feedAt = 0;
+async function getText(u){
+  const r = await fetch(u + (u.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store' });
+  if (!r.ok) throw new Error(r.status);
+  return r.text();
+}
+async function loadFeeds(all){
+  if (inArtifact) return false;
+  if (all || Date.now() - feedAt > 2 * 60000) {
+    feedAt = Date.now();
+    try { feedList = (await getText('feeds/index.txt')).split(/\s+/).filter(x => /^\d+$/.test(x)); } catch (e) { return false; }
+  }
+  let changed = false;
+  for (const id of feedList) {
+    const had = feeds.get(id);
+    if (!all && had && !isLive(had)) continue;                 // a finished race won't change
+    try {
+      const r = RP.parseLiveTiming(await getText('feeds/' + id + '.txt'));
+      if (!r.id || !r.racers.length) continue;
+      r.source = 'feed';
+      if (!had || had.srv !== r.srv) { feeds.set(id, r); changed = true; }
+    } catch (e) {}
+  }
+  if (changed) { cache.clear(); render(); }
+  return changed;
+}
 const sortKey = r => { const d = RP.raceDate(r); const m = /(\d+):(\d+)\s*(AM|PM)/i.exec(r.start || ''); const h = m ? (+m[1] % 12 + (/p/i.test(m[3]) ? 12 : 0)) * 60 + +m[2] : 0; return d.key + String(h).padStart(5, '0'); };
 function groups(){
   const m = new Map();
@@ -521,17 +574,21 @@ function liveText(race, R){
     run2: `Run 2 · ${done2} down, ${R.waiting2} to go` }[R.state] || 'Live';
 }
 function liveStrip(race, R){
+  const auto = race.source === 'feed';
+  const btn = race.placeholder ? ''
+    : auto ? '<button type="button" class="upd" data-refresh="1">Refresh</button>'
+    : `<button type="button" class="upd" data-update="${esc(race.id)}">${relayUrl() ? 'Refresh now' : 'Update'}</button>`;
   if (R.state === 'pre') {
-    const first = startClock(race);
-    return `<span class="lv soon">START LIST</span><span>${first ? 'First racer at ' + esc(first) : 'Not started yet'}${race.placeholder ? ' · results show here once live timing posts the race' : ''}</span>`
-      + (race.placeholder ? '' : `<button type="button" class="upd" data-update="${esc(race.id)}">${relayUrl() ? 'Refresh now' : 'Update'}</button>`);
+    const first = startClock(race), due = first && startDue(race);
+    const msg = due ? 'Racing since ' + first + (race.placeholder ? ' · results show here once live timing posts the race' : auto ? ' · results show here as they come in' : ' · tap Update for the latest')
+      : (first ? 'First racer at ' + first : 'Not started yet') + (race.placeholder ? ' · results show here once live timing posts the race' : '');
+    return `<span class="lv soon">START LIST</span><span>${esc(msg)}</span>` + btn;
   }
   const at = race.srv || race.updated, stale = at ? Date.now() - at > 20 * 60000 : false;
   const day = at && new Date(at).toDateString() !== new Date().toDateString() ? new Date(at).toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' : '';
   const when = at ? 'as of ' + day + clock(at) : '';
-  const auto = relayUrl() && !stale ? ' · refreshes every 30 s' : '';
-  return `<span class="lv${stale ? ' old' : ''}">LIVE</span><span>${esc(liveText(race, R))}${when ? ' · ' + esc(when) : ''}${auto}</span>
-    <button type="button" class="upd" data-update="${esc(race.id)}">${relayUrl() ? 'Refresh now' : 'Update'}</button>`;
+  const how = auto ? ' · updates by itself every few minutes' : relayUrl() && !stale ? ' · refreshes every 30 s' : '';
+  return `<span class="lv${stale ? ' old' : ''}">LIVE</span><span>${esc(liveText(race, R))}${when ? ' · ' + esc(when) : ''}${how}</span>` + btn;
 }
 
 function renderDay(g, race){
@@ -835,7 +892,8 @@ function renderAdd(){
   if (id) $('rawLink').href = feedUrl(id);
   $('pasteBtn').hidden = !(navigator.clipboard && navigator.clipboard.readText);
   $('claudeNote').hidden = !inArtifact;
-  $('relayCard').hidden = inArtifact || !!RELAY;
+  $('relayCard').hidden = inArtifact || !!RELAY || !S.relay;   // GitHub keeps races updated now; the relay stays for anyone already using one
+  $('freshWrap').hidden = inArtifact;
   $('savedWrap').innerHTML = added.length ? `<h3>Races you added</h3><ul class="saved">${added.map(r => `<li><span>${esc(r.name)}, ${esc(r.gender)}, ${esc(RP.raceDate(r).label)}${isLive(r) ? ' · live' : ''}</span><button type="button" data-del="${esc(r.id)}">Remove</button></li>`).join('')}</ul>` : '';
 }
 
@@ -913,15 +971,25 @@ async function saveRelay(){
   } finally { clearTimeout(t); }
   render();
 }
-// While a live race is on screen and a relay is set, refresh it every 30 seconds.
+// Every 30 seconds: pick up newer results GitHub has saved, and if a relay is set, refresh the live race on screen through it.
 let refreshing = false;
 async function tick(){
-  if (refreshing || document.hidden || !relayUrl() || !loaded) return;
-  const ids = new Set();
-  [S.day, S.open && S.open.race].forEach(id => { const rc = id && races().find(r => r.id === id); if (rc && res(rc).live && !rc.placeholder) ids.add(rc.id); });
-  if (!ids.size) return;
+  if (refreshing || document.hidden || !loaded) return;
   refreshing = true;
-  try { for (const id of ids) await fetchRace(id, true); } finally { refreshing = false; }
+  try {
+    await loadFeeds(false);
+    if (!relayUrl()) return;
+    const ids = new Set();
+    [S.day, S.open && S.open.race].forEach(id => { const rc = id && races().find(r => r.id === id); if (rc && res(rc).live && !rc.placeholder && rc.source !== 'feed') ids.add(rc.id); });
+    for (const id of ids) await fetchRace(id, true);
+  } finally { refreshing = false; }
+}
+// Start fresh: clear what the site remembers on this phone. Two taps instead of a pop-up, which some browsers block.
+let freshArmed = 0;
+function startFresh(b){
+  if (Date.now() - freshArmed > 6000) { freshArmed = Date.now(); b.textContent = 'Tap again to clear everything on this phone'; setTimeout(() => { if (Date.now() - freshArmed >= 6000) b.textContent = 'Start fresh on this phone'; }, 6100); return; }
+  try { [PREF, LOCAL, LOCALA].forEach(k => localStorage.removeItem(k)); } catch (e) {}
+  location.replace(location.pathname);
 }
 setInterval(tick, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); render(); } });
@@ -956,6 +1024,8 @@ document.addEventListener('click', e => {
   else if (b.id === 'clubToggle') S.clubOpen = !S.clubOpen;
   else if (b.id === 'clubLink') { copyClubLink(); return; }
   else if (d.update) { updateRace(d.update, b); return; }
+  else if (d.refresh) { b.disabled = true; b.textContent = 'Checking...'; loadFeeds(true).finally(() => { b.disabled = false; render(); }); return; }
+  else if (b.id === 'freshBtn') { startFresh(b); return; }
   else if (b.id === 'addBtn') { addRace(); return; }
   else if (b.id === 'fetchBtn') { fetchRace(); return; }
   else if (b.id === 'pasteBtn') { pasteAndAdd(); return; }
@@ -1024,6 +1094,7 @@ function start(d){
       seed.forEach(r => { r.srv = +r.srv || 0; r.updated = +r.updated || 0; });
       (a.athletes || []).forEach(x => { x.checked = x.checked || a.checked; seedAth[rkey(x)] = x; });
       loaded = true; render();
+      loadFeeds(true);
     })
     .catch(() => { $('title').textContent = 'Results could not load'; $('meta').textContent = 'Reload the page to try again.'; });
   initDb();

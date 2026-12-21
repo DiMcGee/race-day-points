@@ -19,6 +19,14 @@ Tap **+ Add a race**, paste the live-timing link, open the results data, copy it
 
 ## Live updates on race day
 
-Live timing doesn't let other websites read its results, so updates are copy and paste by default. `relay/Code.gs` is a small Google Apps Script relay that lets the page refresh itself every 30 seconds. Setup steps are at the top of that file. Paste the relay's link into the page under **Live updates on race day**.
+The **Live timing** workflow (`.github/workflows/live-timing.yml`, running `relay/live.mjs`) keeps the site current during races:
+
+- Every minute it pulls live-timing.com's results for each race in `live.txt` and saves them to `feeds/`.
+- It publishes about every 6 minutes, since GitHub Pages rebuilds a site about 10 times an hour at most. Open pages check for new results every 30 seconds.
+- A start list added ahead of time in `races.txt` with `placeholder=1` gets its live-timing race number found automatically on race day.
+- It runs every 20 minutes during the day and stops within seconds when nothing is racing. Finished races drop off `live.txt` the next day.
+- To switch it off: **Actions** tab › **Live timing** › **⋯** › **Disable workflow**.
+
+`relay/Code.gs` is an older option: a Google Apps Script relay that refreshes one phone every 30 seconds. Setup steps are at the top of that file.
 
 Next-list numbers are estimates until FIS publishes the list. Results are unofficial until FIS posts them.

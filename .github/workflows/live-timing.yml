@@ -1,0 +1,34 @@
+name: Live timing
+# Keeps racedaypoints.ca up to date during races: pulls live-timing.com results every minute and
+# publishes them about every 6 minutes. On days with nothing racing, each run stops within seconds.
+# To switch it off: Actions tab > Live timing > the "..." menu > Disable workflow.
+
+on:
+  push:
+    branches: [main]
+    paths: [live.txt]
+  schedule:
+    - cron: '*/20 14-23 * * *'   # every 20 minutes from about 7 or 8 AM to 5 or 6 PM Alberta time
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: live-timing
+  cancel-in-progress: false
+
+jobs:
+  pull:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Pull live timing
+        run: |
+          git config user.name "race-day-points-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          node relay/live.mjs
