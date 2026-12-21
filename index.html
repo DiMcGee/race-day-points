@@ -276,7 +276,7 @@ tr.sum td{font-weight:600;border-bottom:0}
 <p>The good stuff already exists. Live timing shows every run as it happens. FIS posts the official results and lists. There are calculators out there too, if you know the formulas.</p>
 <p>But when your racer crosses the line and asks “what did I score?”... the next question is always “is that good?” So we built for both. Race Day Points shows the penalty, every racer's score and what it means for the next FIS list, even mid-race, in plain words. Pick your club and your racers light up.</p>
 </div>
-<p>Times and list points come from live-timing.com until FIS posts the official results. The penalty follows the FIS Alpine Points Rules 2026/27, and the scores here match FIS's official results for both Dec 19 races. Next-list numbers are estimates until FIS publishes the list.</p>
+<p>Times and list points come from live-timing.com until FIS posts the official results. The penalty follows the FIS Alpine Points Rules 2026/27, and every race checked so far has matched FIS's official results to the hundredth. Next-list numbers are estimates until FIS publishes the list.</p>
 <p>During a race, scores marked ≈ are estimates. Racers still to run 2 are scored as if run 2 matches run 1, then at the run-2 pace once three racers have finished both runs. The penalty and the leader's time can still change until the last racer is down.</p>
 <details class="card" id="relayCard" hidden>
 <summary>Live updates on race day</summary>
@@ -334,7 +334,7 @@ tr.sum td{font-weight:600;border-bottom:0}
 <div class="panel" id="panel" role="dialog" aria-modal="true" aria-labelledby="shName" tabindex="-1"></div>
 </div>
 
-<script src="calc.js"></script>
+<script src="calc.js?v=20261221"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -412,6 +412,15 @@ const up = s => String(s || '').toUpperCase().trim();
 const sameSlot = (a, b) => RP.raceDate(a).key === RP.raceDate(b).key && up(a.gender) === up(b.gender) && RP.disc(a.event).code === RP.disc(b.event).code
   && (up(a.resort) === up(b.resort) || up(a.name) === up(b.name));
 const started = r => res(r).state !== 'pre';
+const dayKey = r => RP.raceDate(r).key;
+// The day a visit opens on: today's race if there is one (its start list until racing starts),
+// otherwise the latest race day so far. Days tapped during a visit hold until the page is closed.
+function defaultDay(gr){
+  const t = todayKey(), past = gr.filter(r => dayKey(r) <= t);
+  if (!past.length) return gr[0].id;
+  const k = dayKey(past[past.length - 1]), same = past.filter(r => dayKey(r) === k), go = same.filter(started);
+  return (go.length ? go[go.length - 1] : same[0]).id;
+}
 const startClock = r => { const m = /(\d{1,2}:\d{2})\s*(AM|PM)/i.exec(r.start || ''); return m ? m[1] + ' ' + m[2].toUpperCase() : ''; };
 // Has the scheduled first start passed? Race times are local, like the phone's clock.
 const startDue = r => {
@@ -434,17 +443,18 @@ async function loadFeeds(all){
     feedAt = Date.now();
     try { feedList = (await getText('feeds/index.txt')).split(/\s+/).filter(x => /^\d+$/.test(x)); } catch (e) { return false; }
   }
+  // All at once rather than one after another (quicker on a weak mountain signal). Skipped: races already
+  // official on FIS (the built-in copy wins) and finished races already loaded (they won't change).
+  const official = new Set(seed.filter(r => r.status === 'official').map(r => r.id));
+  const want = feedList.filter(id => !official.has(id) && (all || !feeds.has(id) || isLive(feeds.get(id))));
+  const got = await Promise.all(want.map(id => getText('feeds/' + id + '.txt').then(RP.parseLiveTiming).catch(() => null)));
   let changed = false;
-  for (const id of feedList) {
-    const had = feeds.get(id);
-    if (!all && had && !isLive(had)) continue;                 // a finished race won't change
-    try {
-      const r = RP.parseLiveTiming(await getText('feeds/' + id + '.txt'));
-      if (!r.id || !r.racers.length) continue;
-      r.source = 'feed';
-      if (!had || had.srv !== r.srv) { feeds.set(id, r); changed = true; }
-    } catch (e) {}
-  }
+  got.forEach((r, i) => {
+    if (!r || !r.id || !r.racers.length) return;
+    r.source = 'feed';
+    const had = feeds.get(want[i]);
+    if (!had || had.srv !== r.srv) { feeds.set(want[i], r); changed = true; }
+  });
   if (changed) { cache.clear(); render(); }
   return changed;
 }
@@ -454,7 +464,7 @@ const sortKey = r => { const d = RP.raceDate(r); const m = /(\d+):(\d+)\s*(AM|PM
 // Its results still count behind the scenes, since each racer's next list is built from their best results
 // this season. If nothing current is left, the latest event stays up so the app is never empty.
 const todayKey = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-const current = r => { const L = RP.listForResult(RP.raceDate(r).key); return !L || L.published > todayKey(); };
+const current = r => { const L = RP.listForResult(RP.raceDate(r).key); return !L || L.published >= todayKey(); };   // through list day itself
 function shown(){
   const all = races(), open = new Set(all.filter(current).map(skey)), cur = all.filter(r => open.has(skey(r)));
   if (cur.length || !all.length) return cur;
@@ -519,12 +529,13 @@ function render(){
   if (!loaded) return;
   const gs = groups();
   if (!gs.length) { $('title').textContent = 'No races yet'; return; }
-  const g = gs.find(x => x.key === S.series) || gs.find(x => x.races.some(started)) || gs[0]; S.series = g.key;   // new visitors land on the latest event that has started
+  const t = todayKey(), on = x => x.races.some(r => dayKey(r) === t), begun = x => x.races.some(r => dayKey(r) <= t);
+  const g = gs.find(x => x.key === S.series) || gs.find(on) || gs.find(begun) || gs[gs.length - 1]; S.series = g.key;   // a visit opens on the event racing today, or the latest one
   const genders = [...new Set(g.races.map(r => r.gender || 'Open'))].sort().reverse();
   if (!genders.includes(S.gender)) S.gender = genders[0];
   const gr = g.races.filter(r => (r.gender || 'Open') === S.gender);
   if (S.day === 'series' && gr.length < 2) S.day = '';
-  if (S.day !== 'series' && !gr.some(r => r.id === S.day)) { const go = gr.filter(started); S.day = (go.length ? go : gr)[(go.length ? go : gr).length - 1].id; }
+  if (S.day !== 'series' && !gr.some(r => r.id === S.day)) S.day = defaultDay(gr);
 
   $('title').textContent = g.name;
   $('meta').textContent = [title(g.resort), [...new Set(g.races.map(r => r.event))].join(' and '), dateRange(g)].filter(Boolean).join(' · ');
@@ -594,9 +605,9 @@ function liveStrip(race, R){
     : auto ? '<button type="button" class="upd" data-refresh="1">Refresh</button>'
     : `<button type="button" class="upd" data-update="${esc(race.id)}">${relayUrl() ? 'Refresh now' : 'Update'}</button>`;
   if (R.state === 'pre') {
-    const first = startClock(race), due = first && startDue(race);
-    const msg = due ? 'Racing since ' + first + (race.placeholder ? ' · results show here once live timing posts the race' : auto ? ' · results show here as they come in' : ' · tap Update for the latest')
-      : (first ? 'First racer at ' + first : 'Not started yet') + (race.placeholder ? ' · results show here once live timing posts the race' : '');
+    const first = startClock(race), due = first && startDue(race);   // a late start stays honest: no "racing since" until times arrive
+    const msg = (due ? 'Start set for ' + first + ' · no times yet' : first ? 'First racer at ' + first : 'Not started yet')
+      + (race.placeholder ? ' · results show here once live timing posts the race' : due && !auto ? ' · tap Update for the latest' : '');
     return `<span class="lv soon">START LIST</span><span>${esc(msg)}</span>` + btn;
   }
   const at = race.srv || race.updated, stale = at ? Date.now() - at > 20 * 60000 : false;
@@ -711,7 +722,7 @@ function renderSeries(g, grAll){
     const list = RP.standings(results, scale(), S.byClass, keep), lead = list[0];
     $('board').innerHTML = `<div><span class="k">Cup leader</span><span class="v">${lead && lead.total ? lead.total : '-'}</span>
       <span class="s">${lead && lead.total ? esc(lead.name) : 'No cup points yet'}</span></div>
-      <div class="side"><span class="k">Counting</span><b>${gr.length} ${esc(S.gender.toLowerCase())}'s races</b>
+      <div class="side"><span class="k">Counting</span><b>${gr.length} ${esc(S.gender.toLowerCase())}'s race${gr.length === 1 ? '' : 's'}</b>
       <span class="k">Scoring</span><b>${S.scale === 'custom' ? 'Your scale' : 'World Cup scale'}${S.byClass ? ', place in class' : ''}</b></div>`;
     $('count').textContent = `${list.length} racers · cup points, not FIS points${S.byClass && !S.cls ? ' · pick a class to rank one class on its own' : ''}`;
     $('rows').innerHTML = list.map(s => {
@@ -728,7 +739,7 @@ function renderSeries(g, grAll){
   const list = fisStandings(gr).filter(keep), lead = list.find(s => s.best != null);
   $('board').innerHTML = `<div><span class="k">Best score</span><span class="v">${lead ? P(lead.best) : '-'}</span>
     <span class="s">${lead ? esc(lead.name) : 'No finishers yet'}</span></div>
-    <div class="side"><span class="k">Counting</span><b>${gr.length} ${esc(S.gender.toLowerCase())}'s races</b>
+    <div class="side"><span class="k">Counting</span><b>${gr.length} ${esc(S.gender.toLowerCase())}'s race${gr.length === 1 ? '' : 's'}</b>
     <span class="k">Lands on</span><b>${L ? ord(L.n) + ' FIS list' : 'Next FIS list'}</b><span class="s">${L ? 'out ' + short(L.published) : ''}</span></div>`;
   $('count').textContent = `${list.length} racers · lower is better · tap a racer for their scorecard`;
   $('rows').innerHTML = list.map(s => {
@@ -1090,7 +1101,7 @@ async function initDb(){
 }
 
 function start(d){
-  Object.assign(S, loadPrefs(), d || {});
+  Object.assign(S, loadPrefs(), { series: '', day: '', sdisc: '' }, d || {});   // each visit opens on today's race; women/men, clubs and settings are remembered
   if (!Array.isArray(S.homes)) S.homes = [];
   // A shared link can open with clubs picked: ?club=SNOWV,RHST
   const fromLink = !inArtifact && new URLSearchParams(location.search).get('club');

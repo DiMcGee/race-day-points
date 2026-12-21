@@ -279,7 +279,7 @@ gender=Women
 resort=PANORAMA MOUNTAIN RESORT
 region=CAN - BC
 start=12/20/2026 10:15 AM
-status=unofficial
+status=official
 fis=135289
 18|DEDA, Elena|CAN|BCST|U18|5897|DNS|DNS
 2|PELKEY, Rebecca|CAN|CASTD|U21|4436|DNF|DNS
@@ -398,7 +398,7 @@ gender=Men
 resort=PANORAMA MOUNTAIN RESORT
 region=CAN - BC
 start=12/20/2026 11:30 AM
-status=unofficial
+status=official
 fis=135290
 87|MCFARLANE, Jagger|CAN|FERNI|U18|14242|DNS|DNS
 35|EXLEY, Tal|CAN|UCAST|U21|6214|1:04.57|DNS
