@@ -205,7 +205,7 @@ import { pathToFileURL } from 'node:url';
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const log = (...a) => console.log(...a), only = process.argv[2];
   if (!only) { const a = await checkOfficial(log), b = await importListed(log); log(a || b ? 'races.txt updated' : 'nothing changed'); }
-  else if (only === 'explore') { await import('./calendar.mjs'); }
+  else if (/^calendar/.test(only)) { const { syncCalendar } = await import('./calendar.mjs'); await syncCalendar(log, { write: false, now: only.includes(':') ? new Date(only.split(':')[1] + 'T15:00:00Z') : new Date() }); }
   else if (/^fis:/.test(only)) {
     const id = only.slice(4), html = await fisPage(id), block = buildFromFis(html, id), race = RP.parseSeed(block)[0], c = compare(race, resultRows(html));
     log(block.split('\n').slice(0, 16).join('\n')); log(`... ${race.racers.length} racers; finishers match FIS: ${c.ok} (${c.checked} checked)`, c.problems.slice(0, 5));
