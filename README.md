@@ -24,9 +24,15 @@ The **Live timing** workflow (`.github/workflows/live-timing.yml`, running `rela
 - Every minute it pulls live-timing.com's results for each race in `live.txt` and saves them to `feeds/`.
 - It publishes about every 6 minutes, since GitHub Pages rebuilds a site about 10 times an hour at most. Open pages check for new results every 30 seconds.
 - A start list added ahead of time in `races.txt` with `placeholder=1` gets its live-timing race number found automatically on race day.
-- It runs every 20 minutes during the day and stops within seconds when nothing is racing. Finished races drop off `live.txt` the next day.
+- If live timing deletes a race and re-makes it under a new number (it happened on Dec 21), the bot drops the old number after three tries and finds the new one by date, event, women/men and hill.
+- It starts itself every 20 minutes during the day, keeps itself going past GitHub's 6-hour limit while racing, and stops within seconds when nothing is racing. Finished races drop off `live.txt` the next day.
+- GitHub ties the 20-minute timer to whoever last edited the `cron` line in the workflow. It has to be a person's account: after a bot or app edits that line, the timer stays silent until a person edits it again.
+- `live.txt` merges line by line (`.gitattributes`), so the bot's edits and a person's never overwrite each other.
 - To switch it off: **Actions** tab › **Live timing** › **⋯** › **Disable workflow**.
 
-`relay/Code.gs` is an older option: a Google Apps Script relay that refreshes one phone every 30 seconds. Setup steps are at the top of that file.
+## After an event
+
+1. Save each race's final results into `races.txt` (in place of any `placeholder=1` start list), so the site no longer depends on its live feed.
+2. When FIS posts the official results, check a few scores and set `status=official` and `fis=<FIS race id>`. Official races skip their live feed.
 
 Next-list numbers are estimates until FIS publishes the list. Results are unofficial until FIS posts them.

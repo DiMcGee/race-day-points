@@ -1,0 +1,2 @@
+# The bot and people both edit the watch list: keep every line from both sides instead of one side winning.
+live.txt merge=union

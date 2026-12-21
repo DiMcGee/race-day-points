@@ -19,10 +19,20 @@
 <meta property="og:image" content="https://racedaypoints.ca/og.png">
 <meta property="og:url" content="https://racedaypoints.ca/">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="preload" href="fonts/barlow-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+/* Barlow and Barlow Condensed (SIL Open Font License, fonts/LICENSE-OFL.txt), served from this site: no Google requests, quicker on a weak signal */
+@font-face{font-family:"Barlow";font-weight:400;font-display:swap;src:url(fonts/barlow-400.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Barlow";font-weight:400;font-display:swap;src:url(fonts/barlow-400-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Barlow";font-weight:500;font-display:swap;src:url(fonts/barlow-500.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Barlow";font-weight:500;font-display:swap;src:url(fonts/barlow-500-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Barlow";font-weight:600;font-display:swap;src:url(fonts/barlow-600.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Barlow";font-weight:600;font-display:swap;src:url(fonts/barlow-600-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(fonts/barlow-condensed-600.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(fonts/barlow-condensed-600-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(fonts/barlow-condensed-700.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(fonts/barlow-condensed-700-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 :root{color-scheme:light dark;--bg:light-dark(#fff,#08121f);--ink:light-dark(#0c1b2e,#e6eef7);--mute:light-dark(#566577,#93a4b8);--line:light-dark(#e2e7ee,#1c2c42);--card:light-dark(#fff,#0d1a2c);--tint:light-dark(#f3f6fa,#0f1f33);--board:light-dark(#0b2f5c,#0e2848);--red:#d8262f;--blue:light-dark(#1557c0,#6ea2ff);--home:light-dark(#fff3f3,#2a1622);--soft:#cfe0ff}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -229,8 +239,7 @@ tr.sum td{font-weight:600;border-bottom:0}
 <ol class="steps">
 <li><label class="f" for="raceUrl">Paste the live-timing link or race number
 <input type="text" id="raceUrl" inputmode="url" placeholder="live-timing.com/race2.php?r=309795"></label>
-<button type="button" class="btn primary" id="fetchBtn" style="margin-top:8px" hidden>Get results</button>
-<p class="note" id="fetchNote" hidden>If Get results can't reach live timing, use the next two steps.</p></li>
+</li>
 <li><a class="btn" id="rawLink" href="#" target="_blank" rel="noopener" hidden>Open the results data</a>
 <span id="rawHint">On the results data page, press and hold the text, choose Select All, then Copy.</span></li>
 <li><label class="f" for="raw">Paste it here
@@ -261,7 +270,7 @@ tr.sum td{font-weight:600;border-bottom:0}
 <style>
 .foot{margin-top:28px;padding:22px 0 36px;border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 .foot .wrap{display:grid;gap:12px}
-.foot p{margin:0;max-width:70ch}
+.foot p{margin:0;max-width:70ch}.foot p:empty{display:none}
 .made{font-size:16px;color:var(--ink)}
 .made b{font-family:"Barlow Condensed",sans-serif;font-size:20px;font-weight:700}
 .why{display:grid;gap:8px;padding:16px;border-radius:14px;background:var(--tint);color:var(--ink)}
@@ -278,16 +287,6 @@ tr.sum td{font-weight:600;border-bottom:0}
 </div>
 <p>Times and list points come from live-timing.com until FIS posts the official results. The penalty follows the FIS Alpine Points Rules 2026/27, and every race checked so far has matched FIS's official results to the hundredth. Next-list numbers are estimates until FIS publishes the list.</p>
 <p>During a race, scores marked ≈ are estimates. Racers still to run 2 are scored as if run 2 matches run 1, then at the run-2 pace once three racers have finished both runs. The penalty and the leader's time can still change until the last racer is down.</p>
-<details class="card" id="relayCard" hidden>
-<summary>Live updates on race day</summary>
-<div class="in">
-<p>Live timing doesn't let other websites read its results. A small relay fixes that: with one set, live races refresh here every 30 seconds.</p>
-<label class="f" for="relayUrl">Relay link
-<input type="text" id="relayUrl" inputmode="url" placeholder="https://script.google.com/macros/s/.../exec"></label>
-<button type="button" class="btn" id="relaySave" style="margin-top:8px">Save</button>
-<p class="note" id="relayMsg" role="status"></p>
-</div>
-</details>
 <p id="dbNote"></p>
 <p id="freshWrap" class="fresh"><button type="button" class="linkish" id="freshBtn">Start fresh on this phone</button><br><span class="note">Clears your picked clubs, races you added and settings here. The built-in races stay.</span></p>
 </div>
@@ -348,12 +347,8 @@ const place = s => title(s).replace(/\s+(Mountain Resort|Ski Resort|Ski Area|Res
 const an = D => /^(SL|SG|AC)$/.test(D) ? 'an' : 'a';
 const short = key => { const t = RP.dayT(key); if (!isFinite(t)) return key || ''; const d = new Date(t); return MONS[d.getUTCMonth()] + ' ' + d.getUTCDate(); };
 const PREF = 'rdp.prefs.v1', LOCAL = 'rdp.races.v1', LOCALA = 'rdp.athletes.v1';
-// Relay that passes live-timing results through to this page (live timing blocks other sites).
-// Set it here for everyone, or per phone under "Live updates on race day".
-const RELAY = '';
 const inArtifact = !!(window.claude && window.claude.use);
-const S = { series:'', gender:'', day:'', q:'', cls:'', club:'', smode:'fis', sdisc:'', scale:'wc', custom:'', byClass:false, levels:{}, homes:[], clubOpen:false, relay:'', add:false, url:'', raw:'', open:null };
-const relayUrl = () => inArtifact ? '' : (RELAY || S.relay || '').trim();
+const S = { series:'', gender:'', day:'', q:'', cls:'', club:'', smode:'fis', sdisc:'', scale:'wc', custom:'', byClass:false, levels:{}, homes:[], clubOpen:false, add:false, url:'', raw:'', open:null };
 const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const feedUrl = id => `https://www.live-timing.com/includes/aj_race.php?r=${encodeURIComponent(id)}&&m=1&u=0`;
 let seed = [], added = [], seedAth = {}, dbAth = {}, db = null, loaded = false, exportRows = [], lastFocus = null;
@@ -361,6 +356,7 @@ const cache = new Map();
 const rkey = r => String(r.name || '').toUpperCase().replace(/\s+/g, ' ').trim() + '|' + (r.nat || '');
 const slug = k => k.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const flagOf = c => { const i = S.homes.indexOf(c); return i < 0 ? '' : `<i class="flag${i % 2 ? ' f1' : ''}" title="${esc(c)}"></i>`; };
+const tag = r => [r.club, r.cls, r.bib ? 'bib ' + r.bib : ''].filter(Boolean).map(esc).join(' · ');
 const clubOk = c => !S.club || (S.club === '__mine' ? S.homes.includes(c) : c === S.club);
 
 function loadPrefs(){ try { return JSON.parse(localStorage.getItem(PREF)) || {}; } catch (e) { return {}; } }
@@ -540,7 +536,7 @@ function render(){
 
   $('title').textContent = g.name;
   $('meta').textContent = [title(g.resort), [...new Set(g.races.map(r => r.event))].join(' and '), dateRange(g)].filter(Boolean).join(' · ');
-  $('seriesRow').innerHTML = gs.map(x => `<button type="button" class="pill" data-series="${esc(x.key)}" aria-pressed="${x.key === g.key}">${esc(x.name)}</button>`).join('')
+  $('seriesRow').innerHTML = (gs.length > 1 ? gs.map(x => `<button type="button" class="pill" data-series="${esc(x.key)}" aria-pressed="${x.key === g.key}">${esc(x.name)}</button>`).join('') : '')   // one event: the title already names it
     + `<button type="button" class="pill add" data-add="1" aria-pressed="${S.add}">+ Add a race</button>`;
   $('genderSeg').hidden = genders.length < 2;
   $('genderSeg').innerHTML = genders.map(x => `<button type="button" data-gender="${esc(x)}" aria-pressed="${x === S.gender}">${esc(x)}</button>`).join('');
@@ -604,7 +600,7 @@ function liveStrip(race, R){
   const auto = race.source === 'feed';
   const btn = race.placeholder ? ''
     : auto ? '<button type="button" class="upd" data-refresh="1">Refresh</button>'
-    : `<button type="button" class="upd" data-update="${esc(race.id)}">${relayUrl() ? 'Refresh now' : 'Update'}</button>`;
+    : `<button type="button" class="upd" data-update="${esc(race.id)}">Update</button>`;
   if (R.state === 'pre') {
     const first = startClock(race), due = first && startDue(race);   // a late start stays honest: no "racing since" until times arrive
     const msg = (due ? 'Start set for ' + first + ' · no times yet' : first ? 'First racer at ' + first : 'Not started yet')
@@ -614,7 +610,7 @@ function liveStrip(race, R){
   const at = race.srv || race.updated, stale = at ? Date.now() - at > 20 * 60000 : false;
   const day = at && new Date(at).toDateString() !== new Date().toDateString() ? new Date(at).toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' : '';
   const when = at ? 'as of ' + day + clock(at) : '';
-  const how = auto ? ' · updates by itself every few minutes' : relayUrl() && !stale ? ' · refreshes every 30 s' : '';
+  const how = auto ? ' · updates by itself every few minutes' : '';
   return `<span class="lv${stale ? ' old' : ''}">LIVE</span><span>${esc(liveText(race, R))}${when ? ' · ' + esc(when) : ''}${how}</span>` + btn;
 }
 
@@ -679,7 +675,7 @@ function rowDay(r, race, D, dk){
     ? `<b${E}>${P(r.result)}</b>${r.delta != null ? `<span class="chip${r.delta < 0 ? ' up' : ''}">${r.delta < 0 ? '−' + P(-r.delta) + ' better' : '+' + P(r.delta)}</span><small>list ${P(r.fp)}</small>` : '<small>first FIS score</small>'}${nx}`
     : `<b class="na">-</b>${r.fp != null ? `<small>list ${P(r.fp)}</small>` : ''}${nx}`;
   return `<li class="row${home ? ' home' : ''}${has ? '' : r.wait1 ? ' wait' : ' out'}${proj ? ' proj' : ''}" data-k="${esc(k)}" data-r="${esc(race.id)}" tabindex="0"><div class="rk">${rk}</div>
-    <div class="who"><b>${flagOf(r.club)}${esc(r.name)}</b><span>${esc(r.club)} · ${esc(r.cls)} · bib ${esc(r.bib)}</span><span>${line}</span></div>
+    <div class="who"><b>${flagOf(r.club)}${esc(r.name)}</b><span>${tag(r)}</span><span>${line}</span></div>
     <div class="pts">${pts}</div></li>`;
 }
 
@@ -873,7 +869,7 @@ function renderSheet(){
       ${race.fis ? `<div class="links"><a class="btn" href="https://www.fis-ski.com/DB/general/results.html?sectorcode=AL&raceid=${encodeURIComponent(race.fis)}">FIS race results</a></div>` : ''}</section>`;
   }
 
-  $('panel').innerHTML = `<div class="sh-top"><div><h2 id="shName">${esc(r.name)}</h2><p>${flagOf(r.club)}${esc(r.club)} · ${esc(r.cls)} · bib ${esc(r.bib)}</p></div><button type="button" class="x" data-close="1">Close</button></div>
+  $('panel').innerHTML = `<div class="sh-top"><div><h2 id="shName">${esc(r.name)}</h2><p>${flagOf(r.club)}${tag(r)}</p></div><button type="button" class="x" data-close="1">Close</button></div>
     <p class="when">${esc(dt.label)} · ${esc(R.disc.name)} · ${esc(title(race.resort))}</p>${today}${list}`;
   if ($('sheet').hidden) { lastFocus = document.activeElement; $('sheet').hidden = false; document.body.classList.add('lock'); $('panel').focus(); }
 }
@@ -914,12 +910,11 @@ function closeCard(){ S.open = null; renderSheet(); if (lastFocus && lastFocus.f
 function raceIdFrom(v){ const m = /[?&]r=(\d+)/.exec(v) || /^\s*(\d{4,})\s*$/.exec(v); return m ? m[1] : ''; }
 function renderAdd(){
   $('add').hidden = !S.add;
-  const id = raceIdFrom(S.url), can = !!relayUrl();
-  $('rawLink').hidden = !id; $('fetchBtn').hidden = !id || !can; $('fetchNote').hidden = !id || !can;
+  const id = raceIdFrom(S.url);
+  $('rawLink').hidden = !id;
   if (id) $('rawLink').href = feedUrl(id);
   $('pasteBtn').hidden = !(navigator.clipboard && navigator.clipboard.readText);
   $('claudeNote').hidden = !inArtifact;
-  $('relayCard').hidden = inArtifact || !!RELAY || !S.relay;   // GitHub keeps races updated now; the relay stays for anyone already using one
   $('freshWrap').hidden = inArtifact;
   $('savedWrap').innerHTML = added.length ? `<h3>Races you added</h3><ul class="saved">${added.map(r => `<li><span>${esc(r.name)}, ${esc(r.gender)}, ${esc(RP.raceDate(r).label)}${isLive(r) ? ' · live' : ''}</span><button type="button" data-del="${esc(r.id)}">Remove</button></li>`).join('')}</ul>` : '';
 }
@@ -943,23 +938,6 @@ async function addRace(quiet){
   window.scrollTo({ top: 0, behavior: 'smooth' });
   return true;
 }
-async function fetchRace(id, quiet){
-  id = id || raceIdFrom(S.url); const base = relayUrl();
-  if (!id || !base) return false;
-  if (!quiet) $('addMsg').textContent = 'Getting the results...';
-  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
-  try {
-    const r = await fetch(base + (base.includes('?') ? '&' : '?') + 'r=' + encodeURIComponent(id), { signal: ctl.signal, cache: 'no-store' });
-    if (!r.ok) throw new Error(r.status);
-    const text = await r.text();
-    if (!/\bhID=/.test(text)) throw new Error('not results');
-    S.raw = text;
-    return await addRace(quiet);
-  } catch (e) {
-    if (!quiet) $('addMsg').textContent = "The relay didn't send results. Open the results data, copy it, and paste it below.";
-    return false;
-  } finally { clearTimeout(t); }
-}
 async function pasteAndAdd(){
   try {
     const text = await navigator.clipboard.readText();
@@ -970,46 +948,19 @@ async function pasteAndAdd(){
     $('addMsg').textContent = "This browser didn't share the clipboard. Press and hold the box above, choose Paste, then Add race.";
   }
 }
-// Update a live race: through the relay when there is one, otherwise open the paste steps for it.
-async function updateRace(id, btn){
-  if (relayUrl()) {
-    if (btn) { btn.disabled = true; btn.textContent = 'Refreshing...'; }
-    const ok = await fetchRace(id, true);
-    if (!ok && btn) { btn.disabled = false; btn.textContent = 'Try again'; }
-    return;
-  }
+// Update a race added on this phone: open the paste steps for it.
+async function updateRace(id){
   Object.assign(S, { add: true, url: 'https://www.live-timing.com/race2.php?r=' + id });
   $('raceUrl').value = S.url; $('addMsg').textContent = 'Open the results data, copy it, then tap Paste and add.';
   render();
   $('add').scrollIntoView({ behavior: 'smooth' });
 }
-async function saveRelay(){
-  S.relay = $('relayUrl').value.trim(); savePrefs();
-  if (!S.relay) { $('relayMsg').textContent = 'Relay removed. Use Update and paste during races.'; render(); return; }
-  $('relayMsg').textContent = 'Checking the relay...';
-  const base = S.relay, ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
-  try {
-    const r = await fetch(base + (base.includes('?') ? '&' : '?') + 'r=309795', { signal: ctl.signal, cache: 'no-store' });
-    const text = r.ok ? await r.text() : '';
-    $('relayMsg').textContent = /\bhID=309795\b/.test(text) ? 'Connected. Live races now refresh here every 30 seconds.'
-      : "That link answered, but not with race results. Check it's deployed as a web app that anyone can open.";
-  } catch (e) {
-    $('relayMsg').textContent = "That link didn't answer. Check it's deployed as a web app that anyone can open.";
-  } finally { clearTimeout(t); }
-  render();
-}
-// Every 30 seconds: pick up newer results GitHub has saved, and if a relay is set, refresh the live race on screen through it.
+// Every 30 seconds: pick up newer results GitHub has saved.
 let refreshing = false;
 async function tick(){
   if (refreshing || document.hidden || !loaded) return;
   refreshing = true;
-  try {
-    await loadFeeds(false);
-    if (!relayUrl()) return;
-    const ids = new Set();
-    [S.day, S.open && S.open.race].forEach(id => { const rc = id && races().find(r => r.id === id); if (rc && res(rc).live && !rc.placeholder && rc.source !== 'feed') ids.add(rc.id); });
-    for (const id of ids) await fetchRace(id, true);
-  } finally { refreshing = false; }
+  try { await loadFeeds(false); } finally { refreshing = false; }
 }
 // Start fresh: clear what the site remembers on this phone. Two taps instead of a pop-up, which some browsers block.
 let freshArmed = 0;
@@ -1050,13 +1001,11 @@ document.addEventListener('click', e => {
   else if (d.home != null) { S.clubOpen = true; S.homes = S.homes.includes(d.home) ? S.homes.filter(c => c !== d.home) : S.homes.concat(d.home); }
   else if (b.id === 'clubToggle') S.clubOpen = !S.clubOpen;
   else if (b.id === 'clubLink') { copyClubLink(); return; }
-  else if (d.update) { updateRace(d.update, b); return; }
+  else if (d.update) { updateRace(d.update); return; }
   else if (d.refresh) { b.disabled = true; b.textContent = 'Checking...'; loadFeeds(true).finally(() => { b.disabled = false; render(); }); return; }
   else if (b.id === 'freshBtn') { startFresh(b); return; }
   else if (b.id === 'addBtn') { addRace(); return; }
-  else if (b.id === 'fetchBtn') { fetchRace(); return; }
   else if (b.id === 'pasteBtn') { pasteAndAdd(); return; }
-  else if (b.id === 'relaySave') { saveRelay(); return; }
   else return;
   render();
 });
@@ -1113,7 +1062,7 @@ function start(d){
   }
   if (S.smode !== 'cup') S.smode = 'fis';
   delete S.home;
-  $('q').value = S.q || ''; $('custom').value = S.custom || ''; $('raceUrl').value = S.url || ''; $('raw').value = S.raw || ''; $('relayUrl').value = S.relay || '';
+  $('q').value = S.q || ''; $('custom').value = S.custom || ''; $('raceUrl').value = S.url || ''; $('raw').value = S.raw || '';
   const get = (u, as) => fetch(u).then(r => { if (!r.ok) throw new Error(r.status); return as === 'json' ? r.json() : r.text(); });
   Promise.all([get('races.txt'), get('athletes.json', 'json').catch(() => ({ athletes: [] }))])
     .then(([t, a]) => {
