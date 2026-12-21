@@ -23,7 +23,7 @@ export function calendarEvents(html) {
 if (process.argv[2] === 'explore') {
   for (const month of ['12-2026', '01-2027', '02-2027', '03-2027', '04-2027']) {
     const evs = calendarEvents(await get(calendarUrl('CAN', month)));
-    console.log('MONTH', month, evs.length, 'events:', evs.map(e => `${e.id} ${e.dates} ${e.place} (${e.nation}) ${e.cats}`).join(' || '));
+    if (month === '12-2026') evs.filter(e => ['64167', '64004', '62810'].includes(e.id)).forEach(e => console.log('TEXTS', e.id, JSON.stringify(e.texts)));
   }
   process.exit(0);
 }
