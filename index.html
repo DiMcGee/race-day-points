@@ -462,9 +462,9 @@ async function getText(u){
   if (lm > siteAt) siteAt = lm;
   return r.text();
 }
-// The bot publishes at most every 6 minutes (GitHub Pages rebuilds about 10 times an hour), as soon as
-// anything changes. Counts down from the last publish; after that, "any moment" for 5 minutes.
-const PUBLISH_EVERY = 6 * 60000;
+// How often the bot publishes: feeds/index.txt says (# publish-every=60s), 6 minutes if it doesn't.
+// Counts down from the last publish; after that, "any moment" for 5 minutes.
+let publishEvery = 6 * 60000;
 let siteAt = 0;
 function nextIn(every){
   const base = siteAt || Math.max(0, ...[...feeds.values()].map(r => r.srv || 0));
@@ -480,7 +480,11 @@ async function loadFeeds(all){
   if (inArtifact) return false;
   if (all || Date.now() - feedAt > 2 * 60000) {
     feedAt = Date.now();
-    try { feedList = (await getText('feeds/index.txt')).split(/\s+/).filter(x => /^\d+$/.test(x)); } catch (e) { return false; }
+    try {
+      const t = await getText('feeds/index.txt'), pe = /publish-every=(\d+)s/.exec(t);
+      feedList = t.split(/\s+/).filter(x => /^\d+$/.test(x));
+      if (pe && +pe[1] >= 30) publishEvery = +pe[1] * 1000;   // the bot's current pace, for the countdown
+    } catch (e) { return false; }
   }
   // All at once rather than one after another (quicker on a weak mountain signal). Skipped: races already
   // official on FIS (the built-in copy wins) and finished races already loaded (they won't change).
@@ -653,7 +657,7 @@ function liveStrip(race, R){
   const at = race.srv || race.updated, stale = at ? Date.now() - at > 20 * 60000 : false;
   const day = at && new Date(at).toDateString() !== new Date().toDateString() ? new Date(at).toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' : '';
   const when = at ? 'as of ' + day + clock(at) : '';
-  const nextup = auto ? `<span class="nextup" data-every="${PUBLISH_EVERY}"${when ? ' data-sep="1"' : ''}></span>` : '';   // its own class: rows use .nx for "next list"
+  const nextup = auto ? `<span class="nextup" data-every="${publishEvery}"${when ? ' data-sep="1"' : ''}></span>` : '';   // its own class: rows use .nx for "next list"
   return `<span class="lv${stale ? ' old' : ''}">LIVE</span><span>${esc(liveText(race, R))}<small>${esc(when)}${nextup}</small></span>` + btn;
 }
 

@@ -4,8 +4,13 @@
 // feeds/<race>.txt, the same text the page reads when someone pastes results. feeds/index.txt lists
 // the saved races, and open pages check for newer copies every 30 seconds.
 //
-// It publishes (commits and pushes) at most every 6 minutes: GitHub Pages rebuilds a site about
-// 10 times an hour at most, so publishing more often would only get updates skipped.
+// How often it publishes (commits and pushes) depends on how GitHub Pages publishes the site, which it
+// checks every 2 minutes, so flipping the setting takes effect mid-run:
+// - Settings > Pages > Source "Deploy from a branch": at most every 6 minutes, since GitHub rebuilds a
+//   site about 10 times an hour at most.
+// - Source "GitHub Actions": every minute (pulling every 30 seconds), starting the Publish site workflow
+//   (.github/workflows/pages.yml) after each push, since this bot's own pushes can't start workflows.
+// feeds/index.txt carries the current pace (# publish-every=60s) for the page's next-update countdown.
 //
 // Races to watch come from live.txt, plus any start list in races.txt marked placeholder=1 whose
 // date is today: the script finds that race's number on live timing by itself, by checking the race
@@ -24,6 +29,8 @@ const MIN = 60000;
 const RUN_FOR = (+process.env.RUN_MINUTES || 340) * MIN;           // the workflow stops a run at 355 minutes
 const PULL_EVERY = (+process.env.PULL_SECONDS || 60) * 1000;
 const PUBLISH_GAP = (+process.env.PUBLISH_MINUTES || 6) * MIN;
+const num = (v, d) => v != null && v !== '' && !isNaN(+v) ? +v : d;
+const FAST_PULL = num(process.env.FAST_PULL_SECONDS, 30) * 1000, FAST_GAP = num(process.env.FAST_PUBLISH_SECONDS, 60) * 1000;
 const REFRESH = 10 * MIN;            // re-save a running race at least this often, so "as of" on the page stays current
 const PROBE_EVERY = 5 * MIN, PROBE_MISSES = 12, PROBE_MAX = 80;
 const TZ = 'America/Edmonton';
@@ -56,6 +63,37 @@ async function grab(id) {
     if (end >= 0) t = t.slice(0, end + 6);
     return new RegExp('\\|hID=' + id + '\\|').test(t) ? t : null;
   } catch (e) { return null; } finally { clearTimeout(timer); }
+}
+
+// How GitHub Pages publishes: 'workflow' (Source: GitHub Actions) or 'branch' (Source: Deploy from a branch).
+const REPO = process.env.GITHUB_REPOSITORY, TOKEN = process.env.GITHUB_TOKEN;
+const api = (path, opts = {}) => fetch(`https://api.github.com/repos/${REPO}${path}`, { ...opts,
+  headers: { Authorization: 'Bearer ' + TOKEN, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' } });
+let mode = process.env.PAGES_MODE || 'branch', modeAt = 0;
+const gap = () => mode === 'workflow' ? FAST_GAP : PUBLISH_GAP;
+const pullEvery = () => mode === 'workflow' ? FAST_PULL : PULL_EVERY;
+async function checkMode() {
+  if (process.env.PAGES_MODE || !TOKEN || !REPO || Date.now() - modeAt < 2 * MIN) return;
+  modeAt = Date.now();
+  try {
+    const r = await api('/pages');
+    if (!r.ok) return;
+    const now = (await r.json()).build_type === 'workflow' ? 'workflow' : 'branch';
+    if (now === mode) return;
+    mode = now; dirty = true;   // publish right away at the new pace
+    log(now === 'workflow' ? 'GitHub Pages publishes from Actions: publishing every minute' : 'GitHub Pages builds from the branch: publishing every 6 minutes');
+  } catch (e) {}
+}
+// Start the Publish site workflow (needed when Pages publishes from Actions: this bot's pushes can't start it).
+async function deploy() {
+  if (mode !== 'workflow' || !TOKEN || !REPO) return;
+  try { const r = await api('/actions/workflows/pages.yml/dispatches', { method: 'POST', body: JSON.stringify({ ref: 'main' }) }); if (!r.ok) log(`couldn't start the site publish (${r.status})`); }
+  catch (e) { log("couldn't start the site publish"); }
+}
+// feeds/index.txt: the saved races, plus how often this bot publishes (the page's countdown reads it)
+function writeIndex() {
+  const text = index.join('\n') + (index.length ? '\n' : '') + `# publish-every=${Math.round(gap() / 1000)}s\n`;
+  if (read('feeds/index.txt') !== text) writeFileSync('feeds/index.txt', text);
 }
 
 mkdirSync('feeds', { recursive: true });
@@ -95,7 +133,7 @@ function forget(id) {
   const was = known[id];
   if (was && !lost.some(l => l.id === id)) lost.push(was);
   watch = watch.filter(x => x !== id); delete known[id]; delete lastBody[id]; delete gone[id];
-  if (index.includes(id)) { index = index.filter(x => x !== id); writeFileSync('feeds/index.txt', index.join('\n') + (index.length ? '\n' : '')); }
+  if (index.includes(id)) { index = index.filter(x => x !== id); writeIndex(); }
   if (existsSync(`feeds/${id}.txt`)) unlinkSync(`feeds/${id}.txt`);
   writeFileSync('live.txt', read('live.txt').split(/\r?\n/).filter(l => l.replace(/#.*/, '').trim() !== id).join('\n'));
   dirty = true; lastProbe = 0;   // search right away
@@ -113,15 +151,16 @@ async function pull() {
     if (b !== lastBody[id] || (RUNNING.includes(r.state) && Date.now() - (lastSaved[id] || 0) >= REFRESH)) {
       writeFileSync(`feeds/${id}.txt`, t + '\n');
       lastBody[id] = b; lastSaved[id] = Date.now(); dirty = true;
-      if (!index.includes(id)) { index.push(id); writeFileSync('feeds/index.txt', index.join('\n') + '\n'); }
+      if (!index.includes(id)) { index.push(id); writeIndex(); }
       log(`race ${id}: saved, ${r.state}, ${r.racers.filter(x => x.r1.t != null).length} run-1 times, ${r.racers.filter(x => x.r2.t > 0).length} run-2 times`);
     }
   }
 }
 
-function publish(force) {
-  if (!dirty || (!force && Date.now() - lastPublish < PUBLISH_GAP)) return;
+async function publish(force) {
+  if (!dirty || (!force && Date.now() - lastPublish < gap())) return;
   try {
+    writeIndex();
     sh('git add live.txt feeds');
     const msg = 'Live timing: ' + (watch.map(id => `${id} ${known[id] ? known[id].state : ''}`.trim()).join(', ') || 'stopped watching finished races');
     if (sh('git diff --cached --name-only')) sh(`git commit -q -m ${JSON.stringify(msg)}`);
@@ -129,6 +168,7 @@ function publish(force) {
     sh('git push -q origin HEAD:main');
     lastPublish = Date.now(); dirty = false;
     log('published');
+    await deploy();
   } catch (e) { log('publish failed, trying again next time: ' + String(e.stderr || e.message).trim()); }
 }
 
@@ -142,23 +182,22 @@ function retire() {
 }
 
 while (Date.now() - t0 < RUN_FOR) {
+  await checkMode();
   watch = [...new Set([...watch, ...idsIn(read('live.txt'))])];
   if (Date.now() - lastProbe >= PROBE_EVERY) { lastProbe = Date.now(); await probe(); }
   await pull();
   retire();
-  publish(false);
+  await publish(false);
   const waiting = watch.some(id => known[id] && WAITING.includes(known[id].state));
   if (!waiting && !pending().length) { log('nothing racing now'); break; }
-  await sleep(PULL_EVERY);
+  await sleep(pullEvery());
 }
-publish(true);
+await publish(true);
 
 // Still racing when this run's time is up: start the next run so coverage doesn't lapse.
 // (A run started with the workflow's own token is allowed to start another; it waits for this one to finish.)
 const still = watch.some(id => known[id] && WAITING.includes(known[id].state)) || pending().length;
-if (still && process.env.GITHUB_TOKEN && process.env.GITHUB_REPOSITORY) {
-  const r = await fetch(`https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/actions/workflows/live-timing.yml/dispatches`, {
-    method: 'POST', body: JSON.stringify({ ref: 'main' }),
-    headers: { Authorization: 'Bearer ' + process.env.GITHUB_TOKEN, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' } });
+if (still && TOKEN && REPO) {
+  const r = await api('/actions/workflows/live-timing.yml/dispatches', { method: 'POST', body: JSON.stringify({ ref: 'main' }) });
   log(r.ok ? 'still racing: started the next run' : `still racing, but couldn't start the next run (${r.status})`);
 }

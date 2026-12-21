@@ -1,0 +1,44 @@
+name: Publish site
+# Publishes racedaypoints.ca when Settings > Pages > Source is "GitHub Actions": no 10-rebuilds-an-hour limit,
+# so live results can go out every minute. Runs on every push (people's edits) and when the live-timing bot
+# asks for it (pushes made with the bot's own token can't start workflows).
+# While the source is still "Deploy from a branch", it checks that and does nothing.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:          # one publish at a time; a newer request replaces one that's still waiting
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check how Pages publishes
+        id: mode
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "type=$(gh api repos/${{ github.repository }}/pages --jq .build_type)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.mode.outputs.type == 'workflow'
+      - uses: actions/configure-pages@v5
+        if: steps.mode.outputs.type == 'workflow'
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.mode.outputs.type == 'workflow'
+        with:
+          path: '.'
+      - id: deployment
+        uses: actions/deploy-pages@v5
+        if: steps.mode.outputs.type == 'workflow'

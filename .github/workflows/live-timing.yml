@@ -1,6 +1,7 @@
 name: Live timing
-# Keeps racedaypoints.ca up to date during races: pulls live-timing.com results every minute and
-# publishes them about every 6 minutes. On days with nothing racing, each run stops within seconds.
+# Keeps racedaypoints.ca up to date during races: pulls live-timing.com results and publishes them every
+# minute when Pages publishes from GitHub Actions (about every 6 minutes when it builds from the branch).
+# On days with nothing racing, each run stops within seconds.
 # To switch it off: Actions tab > Live timing > the "..." menu > Disable workflow.
 
 on:
@@ -13,7 +14,8 @@ on:
 
 permissions:
   contents: write
-  actions: write      # lets a run start the next one while racing is still on
+  actions: write      # lets a run start the next one while racing is still on, and start Publish site
+  pages: read         # to see whether Pages publishes from Actions (then it can publish every minute)
 
 concurrency:
   group: live-timing

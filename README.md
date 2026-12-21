@@ -23,7 +23,8 @@ Tap **+ Add a race**, paste the live-timing link, open the results data, copy it
 The **Live timing** workflow (`.github/workflows/live-timing.yml`, running `relay/live.mjs`) keeps the site current during races:
 
 - Every minute it pulls live-timing.com's results for each race in `live.txt` and saves them to `feeds/`.
-- It publishes about every 6 minutes, since GitHub Pages rebuilds a site about 10 times an hour at most. Open pages check for new results every 30 seconds.
+- With **Settings › Pages › Source** set to **GitHub Actions**, it pulls every 30 seconds, publishes every minute and starts the **Publish site** workflow (`.github/workflows/pages.yml`) after each push, since its own pushes can't start workflows. With the source set to a branch, it publishes about every 6 minutes instead (GitHub rebuilds a site about 10 times an hour at most). It checks which every 2 minutes, so the switch takes effect mid-race.
+- Open pages check for new results every 30 seconds and count down to the next update, using the pace the bot writes into `feeds/index.txt`.
 - A start list added ahead of time in `races.txt` with `placeholder=1` gets its live-timing race number found automatically on race day.
 - If live timing deletes a race and re-makes it under a new number (it happened on Dec 21), the bot drops the old number after three tries and finds the new one by date, event, women/men and hill.
 - It starts itself every 20 minutes during the day, keeps itself going past GitHub's 6-hour limit while racing, and stops within seconds when nothing is racing. Finished races drop off `live.txt` the next day.
