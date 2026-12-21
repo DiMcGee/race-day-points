@@ -5,6 +5,13 @@ const get = async u => { const r = await fetch(u, { headers: HEAD, signal: Abort
 export const calendarUrl = (nation, month) => `https://www.fis-ski.com/DB/alpine-skiing/calendar-results.html?eventselection=&place=&sectorcode=AL&seasoncode=2027&categorycode=&disciplinecode=&gendercode=&racedate=&racecodex=&nationcode=${nation}&seasonmonth=${month}&saveselection=-1&seasonselection=`;
 
 if (process.argv[2] === 'explore') {
+  for (const month of ['12-2026', '01-2027', '02-2027', '03-2027', '04-2027']) {
+    const h = await get(calendarUrl('CAN', month));
+    const places = new Set([...h.matchAll(/>\s*([^<>]{2,40}?) \((CAN)\)\s*</g)].map(m => m[1].trim()));
+    const cats = new Set([...h.matchAll(/\(CAN\)\s*([A-Z]{2,4}(?:\s*•\s*[A-Z]{2,4})*)/g)].map(m => m[1]));
+    console.log('PLACES', month, [...places].join(' | '), '|| CATS', [...cats].join(' | '));
+  }
+  process.exit(0);
   const html = await get(calendarUrl('CAN', process.argv[3] || '01-2027'));
   console.log('calendar bytes', html.length);
   const links = [...html.matchAll(/<a\b[^>]*href="([^"]*event-details[^"]*)"[^>]*>([\s\S]*?)<\/a>/gi)];
