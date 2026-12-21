@@ -150,6 +150,23 @@ tr.sum td{font-weight:600;border-bottom:0}
 </div>
 </section>
 
+<details class="card" id="statsCard" hidden>
+<style>
+#statsCard summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}
+#statsTease{font-weight:400;font-size:15px;color:var(--mute)}
+.st{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:2px 12px;padding:12px 0;border-top:1px solid var(--line)}
+.st:first-child{border-top:0;padding-top:2px}
+.st .meta{margin-left:8px;font-size:15px;color:var(--mute);font-variant-numeric:tabular-nums}
+.st b{font:700 26px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;text-align:right}
+.st small{grid-column:1/-1;font-size:14px;color:var(--mute)}
+.bar{grid-column:1/-1;height:7px;margin-top:6px;border-radius:4px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:4px;background:var(--mute)}
+.bar i.up{background:var(--blue)}
+</style>
+<summary>Race stats<span id="statsTease"></span></summary>
+<div class="in" id="statsBody"></div>
+</details>
+
 <details class="card" id="how">
 <summary>How this race's penalty is worked out</summary>
 <div class="in" id="howBody"></div>
@@ -614,14 +631,29 @@ function liveStrip(race, R){
   return `<span class="lv${stale ? ' old' : ''}">LIVE</span><span>${esc(liveText(race, R))}${when ? ' · ' + esc(when) : ''}${how}</span>` + btn;
 }
 
+// Race stats: how many beat their FIS points, how many didn't finish, and what one second costs.
+function renderStats(R){
+  const st = RP.raceStats(R), live = R.live, pct = (a, b) => b ? Math.round(a * 100 / b) : 0;
+  const beatP = pct(st.beat, st.pointed), outP = pct(st.out, st.starters), bar = (p, c) => `<div class="bar" aria-hidden="true"><i${c ? ' class="' + c + '"' : ''} style="width:${p}%"></i></div>`;
+  $('statsTease').textContent = (st.pointed ? beatP + '% beat their points · ' : '') + outP + "% didn't finish" + (live ? ' so far' : '');
+  $('statsBody').innerHTML = (st.pointed
+      ? `<div class="st"><span>Beat their FIS points<span class="meta">${st.beat} of ${st.pointed}</span></span><b>${st.estimated ? '≈' : ''}${beatP}%</b>${bar(beatP, 'up')}</div>`
+        + (st.beat ? `<div class="st"><span>By a median of</span><b>${st.estimated ? '≈' : ''}${P(st.median)}</b><small>Half beat their points by more, half by less</small></div>` : '')
+      : '')
+    + `<div class="st"><span>Didn't finish<span class="meta">${st.out} of ${st.starters}</span></span><b>${outP}%</b>${bar(outP)}</div>`
+    + (st.perSecond ? `<div class="st"><span>Each second behind the winner</span><b>${live ? '≈' : ''}${P(st.perSecond)}</b><small>points added to a racer's score. A tenth is worth ${P(Math.round(st.perSecond / 10))}.</small></div>` : '')
+    + `<p class="note">${live ? 'Mid-race, ≈ counts racers on pace after run 1. ' : ''}Beat their FIS points counts every starter with FIS points (first-timers have none to beat). Didn't finish includes DSQ and racers who skipped run 2.</p>`;
+}
+
 function renderDay(g, race){
   const R = res(race), lv = levelFor(race), w = R.ranked ? R.rows[0] : null, live = R.live;
   const dk = RP.raceDate(race).key, nextL = RP.listForResult(dk);
   $('seriesCtl').hidden = true;
   const clubs = [...new Set(R.rows.map(r => r.club).filter(Boolean))];
   filtersFor(R.classes, clubs);
-  $('how').hidden = !w;
+  $('how').hidden = !w; $('statsCard').hidden = !w;
   $('liveRow').innerHTML = live ? liveStrip(race, R) : '';
+  if (w) renderStats(R);
   const lands = `<span class="k">Lands on</span><b>${nextL ? ord(nextL.n) + ' FIS list' : 'Next FIS list'}</b><span class="s">${nextL ? 'out ' + short(nextL.published) + ', used from ' + short(nextL.from) : ''}</span>`;
   $('board').innerHTML = w
     ? `<div><span class="k">${live ? 'Penalty so far' : 'Race penalty'}</span><span class="v">${P(R.applied)}</span>
@@ -701,7 +733,7 @@ function renderSeries(g, grAll){
   const gr = grAll.filter(r => RP.disc(r.event).code === S.sdisc);
   const results = gr.map(r => res(r)), last = gr[gr.length - 1], D = S.sdisc;
   const lk = RP.raceDate(last).key, L = RP.listForResult(lk);
-  $('how').hidden = true; $('seriesCtl').hidden = false;
+  $('how').hidden = true; $('statsCard').hidden = true; $('seriesCtl').hidden = false;
   [...$('modeSeg').children].forEach(b => b.setAttribute('aria-pressed', String(b.dataset.smode === S.smode)));
   $('cupCtl').hidden = S.smode !== 'cup';
   $('modeNote').textContent = S.smode === 'cup'

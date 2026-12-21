@@ -268,6 +268,22 @@
     };
   }
 
+  // Race-wide numbers that put a score in context (the Race stats card). Racers still to run aren't
+  // counted yet. Points are in hundredths. Each second behind the winner adds F / winner's time.
+  function raceStats(R) {
+    var pointed = R.rows.filter(function (r) { return r.started && r.fp != null; });   // every starter with points (first-timers have none to beat)
+    var beat = pointed.filter(function (r) { return r.result != null && r.delta < 0; }); // mid-race this includes racers on pace (≈)
+    var margins = beat.map(function (r) { return -r.delta; }).sort(function (a, b) { return a - b; });
+    var n = margins.length;
+    return {
+      pointed: pointed.length, beat: n, estimated: beat.some(function (r) { return r.projected; }),
+      median: n ? (n % 2 ? margins[(n - 1) / 2] : Math.round((margins[n / 2 - 1] + margins[n / 2]) / 2)) : null,
+      starters: R.starters,
+      out: R.rows.filter(function (r) { return r.started && !r.wait1 && !r.wait2 && r.total == null; }).length,   // DNF, DSQ or no run 2
+      perSecond: R.To ? Math.round(R.F * 10000 / R.To) : null
+    };
+  }
+
   // Slowest run 2 (hundredths) that keeps this race's score at or under maxScore, using the
   // leader's time and the penalty so far. Both can still move until the race ends.
   // Returns null when no run 2 can get there (the penalty alone is too high).
@@ -391,7 +407,7 @@
 
   var api = {
     LEVELS: LEVELS, WC_SCALE: WC_SCALE, disc: disc, parseTime: parseTime, fmtTime: fmtTime, fmtPts: fmtPts,
-    parseSeed: parseSeed, parseLiveTiming: parseLiveTiming, liveState: liveState, raceDate: raceDate, compute: compute, standings: standings, run2Need: run2Need,
+    parseSeed: parseSeed, parseLiveTiming: parseLiveTiming, liveState: liveState, raceDate: raceDate, compute: compute, raceStats: raceStats, standings: standings, run2Need: run2Need,
     dayT: dayT, listForResult: listForResult, listValidOn: listValidOn, seasonStart: seasonStart, parsePts: parsePts, project: project
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
