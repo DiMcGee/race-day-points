@@ -4,14 +4,14 @@ FIS scores, race penalties and next-list estimates for alpine ski racers, live d
 
 Made by Mama McGee for racers, parents and anyone who's ever been asked "what did I score?" and didn't know how to answer.
 
-**Open it:** https://dimcgee.github.io/race-day-points/
+**Open it:** https://racedaypoints.ca
 
 ## What it does
 
 - Works out the race penalty and every racer's FIS score from live-timing.com results, following the FIS Alpine Points Rules 2026/27.
 - Tap a racer for a scorecard that explains the score and projects their next FIS points list with the FIS averaging rules.
 - During a race, racers still to run 2 get an estimated score (marked ≈) and the run 2 time they need to pull their list down.
-- Pick your club to flag its racers. A link like `https://dimcgee.github.io/race-day-points/?club=SNOWV` opens with that club picked.
+- Pick your club to flag its racers. A link like `https://racedaypoints.ca/?club=SNOWV` opens with that club picked.
 
 ## Adding or updating a race
 
