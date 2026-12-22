@@ -1,4 +1,2 @@
 # Race numbers to pull from live-timing.com during race hours, one per line.
 # Start lists in races.txt marked placeholder=1 are found by themselves on race day.
-309824   # found automatically: Slalom Women, 12/21/2026 10:45 AM
-309825   # found automatically: Slalom Men, 12/21/2026 11:45 AM
