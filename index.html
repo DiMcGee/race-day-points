@@ -65,6 +65,9 @@ select,input[type=search],input[type=text],textarea{width:100%;min-height:44px;p
 .band .wrap{position:relative;padding-top:16px;padding-bottom:18px}
 .gates{position:absolute;right:0;top:0;width:min(40%,360px);height:210px;pointer-events:none}
 .eyebrow{margin:0;font-weight:600;font-size:15px;color:var(--soft)}
+.eyebrow .tag{font-weight:400}
+@media (max-width:379px){.eyebrow .tag{display:block}.eyebrow .tagsep{display:none}}
+.askline{margin:12px 0 0;font-size:15px;color:var(--mute)}
 .band h1{margin:2px 0 4px;font-size:clamp(32px,8.5vw,50px);line-height:1.02;font-weight:700;max-width:74%}
 .meta{margin:0 0 12px;color:var(--soft);font-size:15px;max-width:74%}
 #navRow{margin-top:10px;align-items:center}
@@ -109,7 +112,7 @@ select,input[type=search],input[type=text],textarea{width:100%;min-height:44px;p
 <g transform="translate(66 206) scale(1.05)"><rect x="-1" y="-34" width="2" height="34" fill="#fff"/><rect x="21" y="-34" width="2" height="34" fill="#fff"/><rect x="0" y="-32" width="22" height="17" fill="#3d86ff"/></g>
 </svg>
 <div class="wrap">
-<p class="eyebrow">Race Day Points</p>
+<p class="eyebrow">Race Day Points <span class="tag"><span class="tagsep">| </span>a quick tracker for AB and BC races</span></p>
 <h1 id="title">Loading results</h1>
 <p class="meta" id="meta"></p>
 <div class="scroll" id="seriesRow" aria-label="Series"></div>
@@ -121,6 +124,7 @@ select,input[type=search],input[type=text],textarea{width:100%;min-height:44px;p
 </header>
 
 <main class="wrap">
+<p class="askline">Racing somewhere else? <button type="button" class="linkish" data-add="1">Add your race</button></p>
 <style>
 .card{margin-top:16px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
 .card summary{min-height:48px;padding:12px 16px;font-weight:600;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px}
