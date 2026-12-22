@@ -1059,6 +1059,7 @@ async function updateRace(id){
 let refreshing = false;
 async function tick(){
   if (refreshing || document.hidden || !loaded) return;
+  if (todayKey() !== seenDay) { freshView(); render(); }   // past midnight with the page open: move to the new day
   refreshing = true;
   try {
     await loadFeeds(false);
@@ -1096,8 +1097,21 @@ function startFresh(b){
   location.replace(location.pathname);
 }
 setInterval(tick, 30000);
+// Back on the page after half an hour or more, or on a new day: it opens on today's race, like a fresh visit.
+// A quick switch to another app keeps your place. Women/men, clubs and settings stay as they were.
+let awayAt = 0, awayDay = '', seenDay = todayKey();
+const AWAY = 30 * 60000;
+function freshView(){
+  S.series = ''; S.day = ''; S.sdisc = ''; S.open = null; S.q = '';
+  try { $('q').value = ''; } catch (e) {}
+  seenDay = todayKey(); try { window.scrollTo(0, 0); } catch (e) {}
+}
+const cameBack = () => { const fresh = awayAt && (todayKey() !== awayDay || Date.now() - awayAt >= AWAY); awayAt = 0; if (fresh) freshView(); return fresh; };
+window.addEventListener('pagehide', () => { awayAt = Date.now(); awayDay = todayKey(); });
+window.addEventListener('pageshow', e => { if (e.persisted && cameBack()) render(); });
 document.addEventListener('visibilitychange', async () => {
-  if (document.hidden) return;
+  if (document.hidden) { awayAt = Date.now(); awayDay = todayKey(); return; }
+  cameBack();
   tick(); render();
   if (!newVersion && Date.now() - versionAt > 60000) await checkVersion();
   if (newVersion) loadNew(true);   // back on screen with an older copy of the page: load the new one
