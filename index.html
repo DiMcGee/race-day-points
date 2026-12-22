@@ -408,6 +408,8 @@ const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute:
 const feedUrl = id => `https://www.live-timing.com/includes/aj_race.php?r=${encodeURIComponent(id)}&&m=1&u=0`;
 let seed = [], added = [], seedAth = {}, dbAth = {}, db = null, loaded = false, exportRows = [], lastFocus = null;
 const cache = new Map();
+let nowExpiry = 0;   // when the live list's "last 3 down" should clear (renderDay)
+const DOWN_FOR = 3 * 60000;
 const rkey = r => String(r.name || '').toUpperCase().replace(/\s+/g, ' ').trim() + '|' + (r.nat || '');
 const slug = k => k.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const flagOf = c => { const i = S.homes.indexOf(c); return i < 0 ? '' : `<i class="flag${i % 2 ? ' f1' : ''}" title="${esc(c)}"></i>`; };
@@ -786,19 +788,39 @@ function renderDay(g, race){
   $('count').innerHTML = `${status} ${rows.length} of ${R.rows.length} racers · tap a racer for their scorecard${race.source === 'fis' ? '' : ` · <a href="${ltUrl}">live timing</a>`}${race.fis ? ` · <a href="https://www.fis-ski.com/DB/general/results.html?sectorcode=AL&raceid=${encodeURIComponent(race.fis)}">FIS results</a>` : ''}`;
   // While a run is going, the racers on course and the last three down sit above the results, the way live
   // timing shows them, with their scores. A search shows just its matches.
-  const run = live && !S.q ? (R.state === 'run2' ? 2 : R.state === 'run1' ? 1 : 0) : 0;
+  // A race that has just ended keeps its last three down for the same 3 minutes as a finished run 1.
+  const lastMs = R.rows.reduce((m, r) => Math.max(m, r.ms || 0), 0);
+  const justDone = !live && race.source === 'feed' && lastMs && Math.max(Date.now(), race.srv || 0) - lastMs < DOWN_FOR;
+  const run = S.q ? 0 : live ? (R.state === 'run2' ? 2 : R.state === 'run1' ? 1 : 0) : justDone ? (race.runs === 1 ? 1 : 2) : 0;
   let now = '';
   if (run) {
-    const cur = r => run === 2 ? r.r2 : r.r1;
-    const on = R.rows.filter(r => cur(r).oc);
-    const down = R.rows.filter(r => { const x = cur(r); return x.t != null || (x.s && x.s !== 'DNS'); })
-      .sort((a, b) => (b.ms || 0) - (a.ms || 0)).slice(0, 3);
+    const cur = r => run === 2 ? r.r2 : r.r1, nowT = Math.max(Date.now(), race.srv || 0);
+    // "On Course" older than 5 minutes is a racer the timer hasn't cleared yet, not one still running.
+    const on = R.rows.filter(r => cur(r).oc && nowT - (r.ms || 0) < 5 * 60000);
+    const went = r => { const x = cur(r); return x.t != null || (x.s && x.s !== 'DNS'); };
+    // Mid-run: the latest three down. Once everyone in the run is down: its last three starters, in start order,
+    // so the timer's later corrections to earlier racers (a DSQ, a fixed time) can't pass as racers coming down.
+    const over = !(run === 2 ? R.waiting2 : R.waiting1);
+    const down = over
+      ? (run === 1 ? R.rows.slice().sort((a, b) => (+a.bib || 0) - (+b.bib || 0)) : run2Order(R.rows, race.flip)).filter(went).slice(-3).reverse()
+      : R.rows.filter(went).sort((a, b) => (b.ms || 0) - (a.ms || 0)).slice(0, 3);
+    // They stay up while someone's on course and for 3 minutes after the latest of them came down, then clear:
+    // the run is over, or the course is on hold. tick() redraws when that time comes.
+    const lastAt = down.reduce((m, r) => Math.max(m, r.ms || 0), 0), showDown = on.length > 0 || (lastAt && nowT - lastAt < DOWN_FOR);
+    nowExpiry = !on.length && showDown ? lastAt + DOWN_FOR : 0;
     const sec = (title, list) => list.length ? `<li class="nowhead">${title}</li>` + list.map(r => rowDay(r, race, R.disc.code, dk)).join('') : '';
-    now = sec('On course', on) + sec(down.length === 1 ? 'Last racer down' : `Last ${down.length} down`, down);
+    now = sec('On course', on) + (showDown ? sec(down.length === 1 ? 'Last racer down' : `Last ${down.length} down`, down) : '');
     if (now) now += '<li class="nowhead">Results</li>';
   }
   $('rows').innerHTML = now + (rows.map(r => rowDay(r, race, R.disc.code, dk)).join('') || '<li class="empty">No racers match.</li>');
   exportRows = rows.map(r => ({ Rank: r.est != null ? (r.projected ? '≈' : '') + r.rank : r.wait1 ? 'to run' : (r.r1.t != null ? r.r2.s : r.r1.s), Racer: r.name, Club: r.club, Class: r.cls, Bib: r.bib, Time: (r.projected ? '≈' : '') + T(r.est), 'Race points': P(r.rp), Score: (r.projected ? '≈' : '') + P(r.result), 'List points': P(r.fp), 'vs list': r.delta == null ? '' : P(r.delta) }));
+}
+
+// Run 2 start order, as live timing runs it (calc.js liveState): the top `flip` from run 1 in reverse, then the rest.
+function run2Order(rows, flip){
+  const ranked = rows.filter(r => r.r1.t != null).sort((a, b) => a.r1.t - b.r1.t || (+a.bib - +b.bib));
+  const n = Math.min(flip > 0 ? flip : 30, ranked.length);
+  return ranked.slice(0, n).reverse().concat(ranked.slice(n));
 }
 
 function rowDay(r, race, D, dk){
@@ -1108,6 +1130,7 @@ async function tick(){
   refreshing = true;
   try {
     await loadFeeds(false);
+    if (nowExpiry && Date.now() > nowExpiry) { nowExpiry = 0; render(); }   // the last three down have had their 3 minutes
     if (Date.now() - versionAt > 2 * 60000) { await checkVersion(); if (newVersion) $('updateBar').hidden = false; }
   } finally { refreshing = false; }
 }
