@@ -663,7 +663,8 @@ gender=Men
 resort=PANORAMA MOUNTAIN RESORT
 region=CAN - BC
 start=12/21/2026 11:45 AM
-status=unofficial
+status=official
+fis=135297
 codex=0736
 22|EXLEY, Tal|CAN|UCAST|U21|5354|DNS|DNS
 97|LIMOGES, Emmett|CAN|WMSC|U18|16903|DNS|DNS
