@@ -236,6 +236,29 @@ export async function update({ write = true, limit = Infinity, keyOnly = false, 
   }
   if (tried && failed / tried > 0.2) { log(`${failed} of ${tried} racers couldn't be read: changing nothing`); return { ok: false }; }
 
+  // The check every scorecard shows: a racer's FIS results up to the list in use on race day must give the list
+  // points they raced on. A few can differ (live timing had the wrong points, an injury exemption); many means
+  // the reading is off, so nothing is written.
+  const listCheck = { same: 0, off: [] };
+  for (const r of RP.parseSeed(read('races.txt'))) {
+    const D = RP.disc(r.event).code, day = RP.raceDate(r).key, cur = RP.listValidOn(day);
+    if (!cur) continue;
+    for (const x of r.racers) {
+      const f = fresh.get(rkey(x)); if (!f) continue;
+      const p = RP.project(D, (f.bl || {})[D], f.raw.filter(y => y[1] === D && y[0] <= cur.until).map(y => ({ pts: y[2] })));
+      const P = v => v == null ? 'none' : (v / 100).toFixed(2);
+      if (p.pts === x.fp) listCheck.same++;
+      else listCheck.off.push(`${x.name} ${D} ${day}: raced on ${P(x.fp)}, FIS record gives ${P(p.pts)} (${p.how})`);
+    }
+  }
+  const checkedN = listCheck.same + listCheck.off.length;
+  if (checkedN) {
+    log(`list check: ${listCheck.same} of ${checkedN} racer-races give exactly the list points raced on`);
+    listCheck.off.slice(0, 15).forEach(o => log('  differs: ' + o));
+    if (listCheck.off.length > 15) log(`  …and ${listCheck.off.length - 15} more`);
+    if (listCheck.off.length / checkedN > 0.1) { log('too many differ: changing nothing'); return { ok: false, listCheck }; }
+  }
+
   // Build the file: fresh reads, and earlier records kept for everyone not read today.
   const out = new Map(known);
   for (const [k, f] of fresh) {
@@ -261,7 +284,7 @@ export async function update({ write = true, limit = Infinity, keyOnly = false, 
   log(`read ${fresh.size} of ${tried} profiles (${failed} failed) · ${list.length} records · athletes.json ${(body.length / 1024).toFixed(0)} KB`);
   const changed = body.replace(/"checked":"[^"]*",/, '') !== read('athletes.json').replace(/"checked":"[^"]*",/, '');
   if (write && changed) writeFileSync('athletes.json', body);
-  return { ok: true, body, list, fresh, unmatched, changed };
+  return { ok: true, body, list, fresh, unmatched, changed, listCheck };
 }
 
 // ---- probe: FIS pages saved whole ----------------------------------------------------------------

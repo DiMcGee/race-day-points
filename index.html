@@ -586,6 +586,13 @@ function setOptions(sel, opts, value){
 }
 
 // ---- racer records and next-list estimates ----
+// A race's result rows by racer, built once per computed result (res() keeps those until the next update):
+// every row on the list looks its racer up in every race, so scanning each time would slow redraws.
+function rowOf(rc, k){
+  const R = res(rc);
+  if (!R.byKey) { R.byKey = new Map(); R.rows.forEach(x => { const q = rkey(x); if (!R.byKey.has(q)) R.byKey.set(q, x); }); }
+  return R.byKey.get(k);
+}
 const athlete = k => seedAth[k] || dbAth[k] || null;   // a record checked against FIS beats one typed in on a phone
 const blOf = (rec, D) => rec && rec.bl && Object.prototype.hasOwnProperty.call(rec.bl, D) ? rec.bl[D] : undefined;
 function history(k, D, rec, upTo){
@@ -593,7 +600,7 @@ function history(k, D, rec, upTo){
   ((rec && rec.results) || []).forEach(x => { if (x[1] === D && x[2] != null) out.push({ date: x[0] || '', pts: x[2], place: x[3] || '', src: x[3] === 'Added' ? 'added' : 'fis' }); });
   races().forEach(rc => {
     if (RP.disc(rc.event).code !== D) return;
-    const rr = res(rc).rows.find(x => rkey(x) === k);
+    const rr = rowOf(rc, k);
     if (!rr || rr.result == null) return;
     const date = RP.raceDate(rc).key;
     const m = out.find(o => o.date === date && o.pts === rr.result);
