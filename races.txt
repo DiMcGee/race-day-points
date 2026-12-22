@@ -546,7 +546,8 @@ gender=Women
 resort=PANORAMA MOUNTAIN RESORT
 region=CAN - BC
 start=12/21/2026 10:45 AM
-status=unofficial
+status=official
+fis=135295
 codex=5704
 23|DEDA, Elena|CAN|BCST|U18|6157|DNS|DNS
 41|YOUNG, Vanessa|CAN|UCAST|U21|8609|DNS|DNS
