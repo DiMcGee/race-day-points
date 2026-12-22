@@ -67,7 +67,8 @@ select,input[type=search],input[type=text],textarea{width:100%;min-height:44px;p
 .eyebrow{margin:0;font-weight:600;font-size:15px;color:var(--soft)}
 .eyebrow .tag{font-weight:400}
 @media (max-width:379px){.eyebrow .tag{display:block}.eyebrow .tagsep{display:none}}
-.askline{margin:12px 0 0;font-size:15px;color:var(--mute)}
+.askline{margin:12px 0 0;font-size:15px;color:var(--mute);line-height:2}
+.askline .linkish{min-height:0;white-space:nowrap}
 .band h1{margin:2px 0 4px;font-size:clamp(32px,8.5vw,50px);line-height:1.02;font-weight:700;max-width:74%}
 .meta{margin:0 0 12px;color:var(--soft);font-size:15px;max-width:74%}
 #navRow{margin-top:10px;align-items:center}
@@ -124,7 +125,7 @@ select,input[type=search],input[type=text],textarea{width:100%;min-height:44px;p
 </header>
 
 <main class="wrap">
-<p class="askline">Racing somewhere else? <button type="button" class="linkish" data-add="1">Add your race</button></p>
+<p class="askline">Racing somewhere else? <button type="button" class="linkish" data-add="1">Add your race</button> · <a class="linkish" href="https://tally.so/r/o9ORye" target="_blank" rel="noopener">Ask for your area</a> · <a class="linkish" href="https://tally.so/r/o9ORye" target="_blank" rel="noopener">Send feedback</a></p>
 <style>
 .card{margin-top:16px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
 .card summary{min-height:48px;padding:12px 16px;font-weight:600;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -331,6 +332,7 @@ tr.sum td{font-weight:600;border-bottom:0}
 <p>During a race, scores marked ≈ are estimates. Racers still to run 2 are scored as if run 2 matches run 1, then at the run-2 pace once three racers have finished both runs. The penalty and the leader's time can still change until the last racer is down.</p>
 <p id="dbNote"></p>
 <p class="fresh">Races come in by themselves from FIS's calendar: every FIS race in Alberta and BC, live when it's on live timing and official once FIS confirms it. <button type="button" class="linkish" data-add="1">Add another race from live timing</button></p>
+<p class="fresh">Want your area's races here, spotted something off, or have an idea? <a class="linkish" href="https://tally.so/r/o9ORye" target="_blank" rel="noopener">Tell Mama McGee</a>.</p>
 <p id="freshWrap" class="fresh"><button type="button" class="linkish" id="freshBtn">Start fresh on this phone</button><br><span class="note">Clears your picked clubs, races you added and settings here. The built-in races stay.</span></p>
 </div>
 </footer>
