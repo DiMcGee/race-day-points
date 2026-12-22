@@ -1,5 +1,5 @@
 /* Race Day Points - calculation engine.
-// Checked against FIS's official results by tests/check.mjs before any change to this file is published.
+   Checked against FIS's official results by tests/check.mjs before any change to this file is published.
    FIS Alpine Points Rules 2026/27: race points P = (Tx/To - 1) x F,
    penalty = (A + B - C) / 10, plus the category adder, then the level minimum.
    All points are kept in integer hundredths to avoid rounding drift. */
