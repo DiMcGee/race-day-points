@@ -1,0 +1,46 @@
+name: Racer profiles
+# Updates athletes.json from FIS: each racer's season results and base list points, so the site can
+# estimate every racer's next FIS list (relay/athletes.mjs). The Live timing bot starts this once a day.
+# Modes: full (default) updates the file; check compares with what's there, changing nothing;
+# probe <competitor id> prints a profile's pages.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'full, check, or probe <competitor id>'
+        required: false
+        default: 'full'
+
+permissions:
+  contents: write
+  actions: write      # to start Publish site after its push
+
+concurrency:
+  group: racer-profiles
+  cancel-in-progress: false
+
+jobs:
+  profiles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Read FIS profiles
+        env:
+          MODE: ${{ inputs.mode }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node relay/athletes.mjs $MODE
+          if [ "${MODE:-full}" = "full" ] && ! git diff --quiet athletes.json; then
+            git config user.name "race-day-points-bot"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add athletes.json
+            git commit -q -m "Racer profiles from FIS"
+            git pull -q --rebase --autostash -X theirs origin main
+            git push -q origin HEAD:main
+            gh workflow run pages.yml
+          fi
