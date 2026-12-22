@@ -44,3 +44,10 @@ jobs:
             git push -q origin HEAD:main
             gh workflow run pages.yml
           fi
+      - name: Keep probed pages
+        if: startsWith(inputs.mode, 'probe')
+        uses: actions/upload-artifact@v4
+        with:
+          name: probe
+          path: probe
+          retention-days: 3
