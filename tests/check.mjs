@@ -18,6 +18,6 @@ for (const [id, want] of Object.entries(key)) {
   if (diffs.length) { bad++; console.log(`WRONG ${id} (${want.name}): ${diffs.slice(0, 6).join('; ')}${diffs.length > 6 ? ` and ${diffs.length - 6} more` : ''}`); }
 }
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), at = html.indexOf('<script>\n{');
-try { new Function(html.slice(at + 8, html.lastIndexOf('</script>'))); } catch (e) { console.log('BROKEN page script: ' + e.message); bad++; }
+try { if (at < 0) throw new Error('main script not found'); new Function(html.slice(at + 8, html.indexOf('</script>', at))); } catch (e) { console.log('BROKEN page script: ' + e.message); bad++; }   // the site's own script, up to its own closing tag
 console.log(bad ? `${bad} problem(s): not publishing` : `maths check passed: ${Object.keys(key).length} races, ${scores} scores match FIS, page script compiles`);
 process.exit(bad ? 1 : 0);
