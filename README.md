@@ -58,6 +58,11 @@ For a FIS race that isn't on live-timing.com (timed with Vola, shown on FIS live
 
 To preview one without changing anything: run **Official results** with `fis:<FIS race id>` in the box.
 
+## Clubs and levels
+
+- Every race carries each racer's club. Live timing lists them; races built from FIS's results (which have none) take each racer's club from live timing, and their class from birth year, the same way live timing assigns it. The bot keeps `clubs.txt`, every racer's club as live timing last listed it, so clubs stay after older races are cleared.
+- Live races use the level from their FIS calendar entry (Challenge League, Entry League...), so the minimum penalty is right while racing, not just once the race is saved.
+
 ## The maths check
 
 `tests/check.mjs` recomputes every race FIS has confirmed and compares each penalty and finisher's FIS points with the answer key in `tests/expected.json`, and makes sure the page's script compiles. The **Publish site** workflow runs it whenever the page's code (`index.html`, `calc.js`) has changed, and doesn't publish if anything is off, so the site stays on the last good version. Races join the answer key by themselves when they're marked official. Run it by hand with `node tests/check.mjs`.

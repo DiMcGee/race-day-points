@@ -11,6 +11,7 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { remember } from '../tests/expected.mjs';
+import { roster, nameKey } from './clubs.mjs';
 import { createRequire } from 'node:module';
 
 const RP = createRequire(import.meta.url)('../calc.js');
@@ -80,7 +81,13 @@ const TIME = /^(\d+:)?\d{1,2}\.\d{2}$/;
 const nameOf = s => { const m = /^([A-Z' -]*[A-Z])\s+(.+)$/.exec(s.trim()); return m && /[a-z]/.test(m[2]) ? m[1] + ', ' + m[2] : s.trim(); };
 const MONTHS = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
 
-export function buildFromFis(html, fisId) {
+// Races built from FIS get each racer's club from live timing (relay/clubs.mjs) and their class from birth year.
+const classOf = (born, raceDay) => {   // age on Dec 31 of the season's first year: U16 to 15, U18 16-17, U21 18-20, SR 21+ (matches live timing)
+  const y = +raceDay.slice(0, 4) - (+raceDay.slice(5, 7) < 7 ? 1 : 0), age = y - +born;
+  return !born ? '' : age <= 15 ? 'U16' : age <= 17 ? 'U18' : age <= 20 ? 'U21' : 'SR';
+};
+
+export function buildFromFis(html, fisId, clubs = new Map()) {
   const t = clean(html);
   const ev = /(Women's|Men's|Ladies')\s+(Giant Slalom|Slalom|Super[ -]G|Downhill|Alpine Combined)/i.exec(t);
   const day = /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* (\d{1,2}), (\d{4})\b/.exec(t);
@@ -116,7 +123,8 @@ export function buildFromFis(html, fisId) {
     } else if (r.head.run === 1) { r1 = r.head.code; r2 = twoRuns ? 'DNS' : ''; }
     else { r1 = times[0] || ''; r2 = r.head.code; }
     seen.add(bib);
-    lines.push([bib, nameOf(c[nameAt]), nat, '', '', 99999, r1, r2].concat(tt ? [tt] : []).join('|'));
+    const name = nameOf(c[nameAt]), key = `${day[3]}-${String(MONTHS[day[1]]).padStart(2, '0')}-${day[2].padStart(2, '0')}`;
+    lines.push([bib, name, nat, clubs.get(nameKey(name, nat)) || '', classOf(c[yi], key), 99999, r1, r2].concat(tt ? [tt] : []).join('|'));
   }
   if (penalty == null || !lines.length) throw new Error(`FIS race ${fisId}: no finishers read`);
   const nation = (/\(([A-Z]{3})\)/.exec(place) || [])[1] || '';
@@ -137,7 +145,7 @@ export async function importListed(log, file = 'races.txt', list = 'fis.txt') {
     try {
       const html = await fisPage(p.fis);
       if (!isOfficial(html) || !pointsValid(html)) continue;
-      const block = buildFromFis(html, p.fis), race = RP.parseSeed(block)[0], c = compare(race, resultRows(html));
+      const block = buildFromFis(html, p.fis, roster(text)), race = RP.parseSeed(block)[0], c = compare(race, resultRows(html));
       if (!c.ok) { log(`fis import: FIS race ${p.fis}: ${c.problems.length} scores don't come out the same as FIS's, left as is`); continue; }
       const start = text.indexOf(`@race ${p.id}\n`), next = text.indexOf('\n@race ', start + 1), end = next < 0 ? text.length : next + 1;
       text = text.slice(0, start) + block + text.slice(end); changed = true; built.push({ id: race.id });
@@ -149,7 +157,7 @@ export async function importListed(log, file = 'races.txt', list = 'fis.txt') {
     try {
       const html = await fisPage(id);
       if (!isOfficial(html) || !pointsValid(html)) { log(`fis import: FIS race ${id} isn't official with valid points yet`); continue; }
-      const block = buildFromFis(html, id), race = RP.parseSeed(block)[0];
+      const block = buildFromFis(html, id, roster(text)), race = RP.parseSeed(block)[0];
       const c = compare(race, resultRows(html));
       if (!c.ok) { log(`fis import: FIS race ${id}: ${c.problems.length} scores don't come out the same as FIS's, not added`); c.problems.slice(0, 8).forEach(p => log('  ' + p)); continue; }
       text = text.replace(/\s*$/, '\n\n') + block; changed = true; built.push({ id: race.id });
@@ -224,7 +232,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (!only) { const a = await checkOfficial(log), b = await importListed(log); log(a || b ? 'races.txt updated' : 'nothing changed'); }
   else if (/^calendar/.test(only)) { const { syncCalendar } = await import('./calendar.mjs'); await syncCalendar(log, { write: false, now: only.includes(':') ? new Date(only.split(':')[1] + 'T15:00:00Z') : new Date() }); }
   else if (/^fis:/.test(only)) {
-    const id = only.slice(4), html = await fisPage(id), block = buildFromFis(html, id), race = RP.parseSeed(block)[0], c = compare(race, resultRows(html));
+    const id = only.slice(4), html = await fisPage(id), block = buildFromFis(html, id, roster(readFileSync('races.txt', 'utf8'))), race = RP.parseSeed(block)[0], c = compare(race, resultRows(html));
     log(block.split('\n').slice(0, 16).join('\n')); log(`... ${race.racers.length} racers; finishers match FIS: ${c.ok} (${c.checked} checked)`, c.problems.slice(0, 5));
   }
   else {

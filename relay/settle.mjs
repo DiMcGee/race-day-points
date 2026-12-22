@@ -28,6 +28,12 @@ export function pair(expected, found) {
   return { pairs, open: expected.filter(p => !used.has(p.id)) };
 }
 
+// Each live race's level, from the FIS calendar entry it matched (Challenge League, Entry League...), for the page
+export function levelLines(ids, expected, found) {
+  const { pairs } = pair(expected, found);
+  return ids.map(id => { const p = pairs.get(id); return p && p.level ? `# level ${id} ${p.level}\n` : ''; }).join('');
+}
+
 // races.txt blocks
 export function blockOf(text, id) {
   const start = text.indexOf(`@race ${id}\n`);

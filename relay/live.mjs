@@ -25,7 +25,8 @@ import { execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { checkOfficial, importListed } from './official.mjs';
 import { syncCalendar } from './calendar.mjs';
-import { sameSlot as slotMatch, pair, unify, settle } from './settle.mjs';
+import { sameSlot as slotMatch, pair, unify, settle, levelLines } from './settle.mjs';
+import { learnClubs } from './clubs.mjs';
 
 const RP = createRequire(import.meta.url)('../calc.js');
 const MIN = 60000;
@@ -94,7 +95,9 @@ async function deploy() {
 }
 // feeds/index.txt: the saved races, plus how often this bot publishes (the page's countdown reads it)
 function writeIndex() {
-  const text = index.join('\n') + (index.length ? '\n' : '') + `# publish-every=${Math.round(gap() / 1000)}s\n`;
+  let levels = '';   // each live race's level from its FIS calendar entry (Challenge League, Entry League...), for the page
+  try { levels = levelLines(index, placeholders, Object.values(known)); } catch (e) {}
+  const text = index.join('\n') + (index.length ? '\n' : '') + levels + `# publish-every=${Math.round(gap() / 1000)}s\n`;
   if (read('feeds/index.txt') !== text) writeFileSync('feeds/index.txt', text);
 }
 
@@ -170,7 +173,8 @@ async function publish(force) {
   if (!dirty || (!force && Date.now() - lastPublish < gap())) return;
   try {
     writeIndex();
-    sh('git add live.txt feeds races.txt tests/expected.json');
+    try { learnClubs(read('races.txt')); } catch (e) {}   // remember every racer's club
+    sh('git add live.txt feeds races.txt clubs.txt tests/expected.json');
     const msg = (sh('git diff --cached --name-only').includes('races.txt') ? 'Saved results. ' : '') + 'Live timing: ' + (watch.map(id => `${id} ${known[id] ? known[id].state : ''}`.trim()).join(', ') || 'stopped watching finished races');
     if (sh('git diff --cached --name-only')) sh(`git commit -q -m ${JSON.stringify(msg)}`);
     sh('git pull -q --rebase --autostash -X theirs origin main');

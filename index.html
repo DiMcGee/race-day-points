@@ -464,7 +464,7 @@ const startDue = r => {
 // ---- live results from GitHub ----
 // During race hours a GitHub workflow (relay/live.mjs) saves live timing's results feed to feeds/<race>.txt
 // and lists the races in feeds/index.txt. Open pages check for newer copies every 30 seconds.
-let feeds = new Map(), feedList = [], feedAt = 0;
+let feeds = new Map(), feedList = [], feedAt = 0, feedLevels = {};
 // A weak signal (busy resort Wi-Fi) can leave a request hanging for minutes, which would hold up every
 // update after it. Give up after 15 seconds; the next round tries again.
 // A Wi-Fi sign-in page can also answer in the site's place: treat that as no connection, and keep what's loaded.
@@ -511,6 +511,7 @@ async function loadFeeds(all){
       const t = await getText('feeds/index.txt'), pe = /publish-every=(\d+)s/.exec(t);
       feedList = t.split(/\s+/).filter(x => /^\d+$/.test(x));
       if (pe && +pe[1] >= 30) publishEvery = +pe[1] * 1000;   // the bot's current pace, for the countdown
+      feedLevels = Object.fromEntries([...t.matchAll(/^# level (\d+) (L\w+)$/gm)].map(m => [m[1], m[2]]));   // a race's level from the FIS calendar
     } catch (e) { return false; }
   }
   // All at once rather than one after another (quicker on a weak mountain signal). Skipped: races already
@@ -524,7 +525,8 @@ async function loadFeeds(all){
     if (!r || !r.id || !r.racers.length) return;
     r.source = 'feed';
     const had = feeds.get(want[i]);
-    if (!had || had.srv !== r.srv) { feeds.set(want[i], r); changed = true; }
+    r.level = feedLevels[want[i]] || '';
+    if (!had || had.srv !== r.srv || had.level !== r.level) { feeds.set(want[i], r); changed = true; }
   });
   if (changed) { cache.clear(); render(); }
   return changed;
