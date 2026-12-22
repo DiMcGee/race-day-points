@@ -54,13 +54,14 @@ To check any day: **Actions** › **Official results** › **Run workflow**. Put
 
 ## Adding a race from FIS (any timing system)
 
-For a FIS race that isn't on live-timing.com (timed with Vola, shown on FIS live results, or no live timing), add its FIS results link to `fis.txt`. Once FIS's points are valid, the bot (or **Actions** › **Official results** › **Run workflow**) builds the race from FIS's official results: bib, name, nation, run times and statuses, with FIS's own penalty (`penalty=` in `races.txt`, shown as "from FIS's official results"). It's only added if every finisher's FIS points come out the same as FIS's. FIS's results page has no clubs, classes or list points: clubs come from live timing (see Clubs and levels below) and classes from birth year, but list points aren't known, so those races have no next-list estimates.
+For a FIS race that isn't on live-timing.com (timed with Vola, shown on FIS live results, or no live timing), add its FIS results link to `fis.txt`. Once FIS's points are valid, the bot (or **Actions** › **Official results** › **Run workflow**) builds the race from FIS's official results: bib, name, nation, run times and statuses, with FIS's own penalty (`penalty=` in `races.txt`, shown as "from FIS's official results"). It's only added if every finisher's FIS points come out the same as FIS's. FIS's results page has no clubs, classes or list points: clubs come from live timing (see Clubs, levels and points below) and classes from birth year, but list points aren't known, so those races have no next-list estimates.
 
 To preview one without changing anything: run **Official results** with `fis:<FIS race id>` in the box.
 
-## Clubs and levels
+## Clubs, levels and points
 
 - Every race carries each racer's club. Live timing lists them; races built from FIS's results (which have none) take each racer's club from live timing, and their class from birth year, the same way live timing assigns it. The bot keeps `clubs.txt`, every racer's club as live timing last listed it, so clubs stay after older races are cleared.
+- When a race's start list is loaded from its PDF and live timing has different list points for a racer (same bib and name), the start list's points win, live and once saved. On Dec 21 live timing had the wrong points for five racers.
 - Live races use the level from their FIS calendar entry (Challenge League, Entry League...), so the minimum penalty is right while racing, not just once the race is saved.
 
 ## The maths check

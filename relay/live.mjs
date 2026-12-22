@@ -25,7 +25,7 @@ import { execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { checkOfficial, importListed } from './official.mjs';
 import { syncCalendar } from './calendar.mjs';
-import { sameSlot as slotMatch, pair, unify, settle, levelLines } from './settle.mjs';
+import { sameSlot as slotMatch, pair, unify, settle, levelLines, pointsLines } from './settle.mjs';
 import { learnClubs } from './clubs.mjs';
 
 const RP = createRequire(import.meta.url)('../calc.js');
@@ -97,6 +97,7 @@ async function deploy() {
 function writeIndex() {
   let levels = '';   // each live race's level from its FIS calendar entry (Challenge League, Entry League...), for the page
   try { levels = levelLines(index, placeholders, Object.values(known)); } catch (e) {}
+  try { levels += pointsLines(index, placeholders, Object.values(known), read('races.txt')); } catch (e) {}   // start-list points where live timing's differ
   const text = index.join('\n') + (index.length ? '\n' : '') + levels + `# publish-every=${Math.round(gap() / 1000)}s\n`;
   if (read('feeds/index.txt') !== text) writeFileSync('feeds/index.txt', text);
 }

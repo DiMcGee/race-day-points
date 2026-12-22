@@ -2,6 +2,7 @@
 // Pure text-in, text-out helpers for relay/live.mjs, kept separate so they can be tested on their own.
 
 import { createRequire } from 'node:module';
+import { nameKey } from './clubs.mjs';
 const RP = createRequire(import.meta.url)('../calc.js');
 
 const up = s => String(s || '').toUpperCase().trim();
@@ -32,6 +33,34 @@ export function pair(expected, found) {
 export function levelLines(ids, expected, found) {
   const { pairs } = pair(expected, found);
   return ids.map(id => { const p = pairs.get(id); return p && p.level ? `# level ${id} ${p.level}\n` : ''; }).join('');
+}
+
+// Live timing has carried the wrong list points for a few racers (5 on Dec 21, after it re-made those races), while the
+// printed start list has the points the race was seeded with. For the same bib and name, the start list's points win.
+export function startPoints(base, race) {
+  const fix = {};
+  if (!base || !base.length || !race || !race.racers) return fix;
+  const byBib = new Map(base.map(x => [String(x.bib), x]));
+  for (const x of race.racers) {
+    const s = byBib.get(String(x.bib));
+    if (s && nameKey(s.name, '') === nameKey(x.name, '') && (s.fp ?? null) !== (x.fp ?? null)) fix[x.bib] = s.fp == null ? 99999 : s.fp;
+  }
+  return fix;
+}
+const withPoints = (race, base) => {
+  const f = startPoints(base, race);
+  return Object.keys(f).length ? { ...race, racers: race.racers.map(x => f[x.bib] != null ? { ...x, fp: f[x.bib] >= 99999 ? null : f[x.bib] } : x) } : race;
+};
+const racersOf = body => { try { return (RP.parseSeed(body)[0] || {}).racers || []; } catch (e) { return []; } };
+
+// For the page: each live race's start-list points where live timing's differ (from its expected race, or its saved block)
+export function pointsLines(ids, expected, found, text) {
+  const { pairs } = pair(expected, found), byId = new Map(found.map(r => [String(r.id), r]));
+  return ids.map(id => {
+    const p = pairs.get(id), b = blockOf(text || '', id), base = p && p.racers && p.racers.length ? p.racers : b ? racersOf(b.body) : [];
+    const f = startPoints(base, byId.get(String(id))), k = Object.keys(f);
+    return k.length ? `# points ${id} ${k.map(bib => `${bib}=${f[bib]}`).join(' ')}\n` : '';
+  }).join('');
 }
 
 // races.txt blocks
@@ -66,12 +95,13 @@ export function settle(text, race, p, twins) {
   if (own) {
     if (!/^status=unofficial$/m.test(own.body)) return text;
     const head = own.body.split('\n').filter(l => l && !l.includes('|')).join('\n');
-    return text.slice(0, own.start) + head + '\n' + lines(race).join('\n') + '\n' + text.slice(own.end);
+    const base = p && p.racers && p.racers.length ? p.racers : racersOf(own.body);   // start-list points stay
+    return text.slice(0, own.start) + head + '\n' + lines(withPoints(race, base)).join('\n') + '\n' + text.slice(own.end);
   }
   const ph = p && blockOf(text, p.id);
   if (!ph) return text;
   const keep = ['fisevent', 'level', 'category'].concat(twins ? [] : ['codex', 'fis']).filter(k => p[k]).map(k => `${k}=${p[k]}`);
   const head = [`@race ${race.id}`, `name=${race.name}`, `event=${race.event}`, `gender=${race.gender}`, `resort=${race.resort}`,
     `region=${race.region || p.region || ''}`, `start=${race.start || p.start}`, 'status=unofficial', ...keep];
-  return text.slice(0, ph.start) + head.join('\n') + '\n' + lines(race).join('\n') + '\n' + text.slice(ph.end);
+  return text.slice(0, ph.start) + head.join('\n') + '\n' + lines(withPoints(race, p.racers)).join('\n') + '\n' + text.slice(ph.end);
 }
