@@ -232,3 +232,10 @@ if (still && TOKEN && REPO) {
   const r = await api('/actions/workflows/live-timing.yml/dispatches', { method: 'POST', body: JSON.stringify({ ref: 'main' }) });
   log(r.ok ? 'still racing: started the next run' : `still racing, but couldn't start the next run (${r.status})`);
 }
+
+// Nothing left racing today: refresh racers' FIS profiles for next-list estimates (relay/athletes.mjs, which
+// reads each racer at most once a day, so a second run the same day costs next to nothing).
+if (!still && TOKEN && REPO) {
+  const r = await api('/actions/workflows/athletes.yml/dispatches', { method: 'POST', body: JSON.stringify({ ref: 'main' }) }).catch(e => ({ ok: false, status: e.message }));
+  log(r.ok ? 'nothing left racing: started the racer profile refresh' : `couldn't start the racer profile refresh (${r.status})`);
+}

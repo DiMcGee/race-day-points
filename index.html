@@ -586,7 +586,7 @@ function setOptions(sel, opts, value){
 }
 
 // ---- racer records and next-list estimates ----
-const athlete = k => dbAth[k] || seedAth[k] || null;
+const athlete = k => seedAth[k] || dbAth[k] || null;   // a record checked against FIS beats one typed in on a phone
 const blOf = (rec, D) => rec && rec.bl && Object.prototype.hasOwnProperty.call(rec.bl, D) ? rec.bl[D] : undefined;
 function history(k, D, rec, upTo){
   const out = [];

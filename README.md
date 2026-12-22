@@ -9,7 +9,7 @@ Made by Mama McGee for racers, parents and anyone who's ever been asked "what di
 ## What it does
 
 - Works out the race penalty and every racer's FIS score from live-timing.com results, following the FIS Alpine Points Rules 2026/27.
-- Tap a racer for a scorecard that explains the score and projects their next FIS points list with the FIS averaging rules.
+- Tap a racer for a scorecard that explains the score and projects their next FIS points list with the FIS averaging rules, from that racer's FIS season record (see "Racer records from FIS").
 - During a race, racers still to run 2 get an estimated score (marked ≈) and the run 2 time they need to pull their list down.
 - Race stats for each race: how many beat their FIS points and by how much, how many didn't finish, and what one second behind the winner costs.
 - Pick your club to flag its racers. A link like `https://racedaypoints.ca/?club=SNOWV` opens with that club picked.
@@ -63,6 +63,18 @@ To preview one without changing anything: run **Official results** with `fis:<FI
 - Every race carries each racer's club. Live timing lists them; races built from FIS's results (which have none) take each racer's club from live timing, and their class from birth year, the same way live timing assigns it. The bot keeps `clubs.txt`, every racer's club as live timing last listed it, so clubs stay after older races are cleared.
 - When a race's start list is loaded from its PDF and live timing has different list points for a racer (same bib and name), the start list's points win, live and once saved. On Dec 21 live timing had the wrong points for five racers.
 - Live races use the level from their FIS calendar entry (Challenge League, Entry League...), so the minimum penalty is right while racing, not just once the race is saved.
+
+## Racer records from FIS
+
+Next-list estimates need more than a racer's current list points: they need the base list points and every result this season, including races at hills the site doesn't cover. `relay/athletes.mjs` reads them from each racer's FIS profile into `athletes.json`:
+
+- Each racer is matched to their FIS profile through FIS's official results of the site's races (same bib, same name), or FIS's athlete search for racers not yet in one.
+- Season results come from the profile's results for the season; base list points from its "Base List 2027" row (no row means a first FIS season: none). The base list never changes during a season, so it's read once per racer.
+- Results from races the site scores itself are left out, because the page adds those itself (and its own number can differ from FIS's until the race is official).
+- Racers in the site's races in the last 10 days are read every day, everyone else weekly. FIS pages are read one per second.
+- `tests/athletes-key.json` holds five racers checked by hand. Every update reads them first; if FIS no longer gives exactly those results and base list points, nothing is written. If more than a fifth of profiles can't be read, or any record wouldn't work on the page, nothing is written either.
+
+The Live timing bot starts the **Racer profiles** workflow when a run ends with nothing left racing (after racing on race days, early morning otherwise). Run it by hand from Actions > Racer profiles: `full` (the default) updates the file, `preview 60` does everything but write for 60 racers, `check` compares FIS with the answer key. A record checked against FIS beats one typed into a scorecard on a phone.
 
 ## The maths check
 
