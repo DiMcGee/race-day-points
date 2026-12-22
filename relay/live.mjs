@@ -170,7 +170,7 @@ async function publish(force) {
   if (!dirty || (!force && Date.now() - lastPublish < gap())) return;
   try {
     writeIndex();
-    sh('git add live.txt feeds races.txt');
+    sh('git add live.txt feeds races.txt tests/expected.json');
     const msg = (sh('git diff --cached --name-only').includes('races.txt') ? 'Saved results. ' : '') + 'Live timing: ' + (watch.map(id => `${id} ${known[id] ? known[id].state : ''}`.trim()).join(', ') || 'stopped watching finished races');
     if (sh('git diff --cached --name-only')) sh(`git commit -q -m ${JSON.stringify(msg)}`);
     sh('git pull -q --rebase --autostash -X theirs origin main');

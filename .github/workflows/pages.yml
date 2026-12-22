@@ -33,6 +33,12 @@ jobs:
         run: echo "type=$(gh api repos/${{ github.repository }}/pages --jq .build_type)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         if: steps.mode.outputs.type == 'workflow'
+      - name: Check the maths     # only when the page's code changed: a broken change never gets published
+        if: steps.mode.outputs.type == 'workflow'
+        run: |
+          v=$(cat index.html calc.js | sha256sum | cut -c1-12)
+          live=$(curl -fsS --max-time 10 "https://racedaypoints.ca/version.txt?t=$(date +%s)" || echo none)
+          if [ "$v" = "$live" ]; then echo "page code unchanged ($v)"; else node tests/check.mjs; fi
       - name: Stamp the page version     # changes only when index.html or calc.js changes; open pages pick it up
         if: steps.mode.outputs.type == 'workflow'
         run: |

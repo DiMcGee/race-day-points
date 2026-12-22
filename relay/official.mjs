@@ -10,6 +10,7 @@
 // has a picker listing all the races of its event. The race's codex (from the start list) confirms the match.
 
 import { readFileSync, writeFileSync } from 'node:fs';
+import { remember } from '../tests/expected.mjs';
 import { createRequire } from 'node:module';
 
 const RP = createRequire(import.meta.url)('../calc.js');
@@ -128,6 +129,7 @@ export async function importListed(log, file = 'races.txt', list = 'fis.txt') {
   try { ids = readFileSync(list, 'utf8').split(/\r?\n/).map(l => l.replace(/#.*/, '').trim()).map(l => (/raceid=(\d+)/i.exec(l) || /^(\d{5,7})$/.exec(l) || [])[1]).filter(Boolean); }
   catch (e) { return false; }
   let text = readFileSync(file, 'utf8'), changed = false;
+  const built = [];
   const now = Date.now(), dayStart = r => Date.parse(RP.raceDate(r).key + 'T00:00:00-07:00');
   // Expected races from the FIS calendar that never showed up on live timing (Vola, FIS live...): their turn too.
   const unfound = RP.parseSeed(text).filter(r => r.placeholder && r.fis && now - dayStart(r) > 18 * 3600000 && now - dayStart(r) < 45 * DAY);
@@ -138,7 +140,7 @@ export async function importListed(log, file = 'races.txt', list = 'fis.txt') {
       const block = buildFromFis(html, p.fis), race = RP.parseSeed(block)[0], c = compare(race, resultRows(html));
       if (!c.ok) { log(`fis import: FIS race ${p.fis}: ${c.problems.length} scores don't come out the same as FIS's, left as is`); continue; }
       const start = text.indexOf(`@race ${p.id}\n`), next = text.indexOf('\n@race ', start + 1), end = next < 0 ? text.length : next + 1;
-      text = text.slice(0, start) + block + text.slice(end); changed = true;
+      text = text.slice(0, start) + block + text.slice(end); changed = true; built.push({ id: race.id });
       log(`fis import: ${p.id} wasn't on live timing; built from FIS's official results (${race.racers.length} racers)`);
     } catch (e) { log(`fis import: FIS race ${p.fis}: ${e.message}`); }
   }
@@ -150,11 +152,11 @@ export async function importListed(log, file = 'races.txt', list = 'fis.txt') {
       const block = buildFromFis(html, id), race = RP.parseSeed(block)[0];
       const c = compare(race, resultRows(html));
       if (!c.ok) { log(`fis import: FIS race ${id}: ${c.problems.length} scores don't come out the same as FIS's, not added`); c.problems.slice(0, 8).forEach(p => log('  ' + p)); continue; }
-      text = text.replace(/\s*$/, '\n\n') + block; changed = true;
+      text = text.replace(/\s*$/, '\n\n') + block; changed = true; built.push({ id: race.id });
       log(`fis import: added FIS race ${id} (${race.gender} ${race.event}, ${race.resort}, ${race.racers.length} racers), all ${c.checked} finishers match FIS`);
     } catch (e) { log(`fis import: FIS race ${id}: ${e.message}`); }
   }
-  if (changed) writeFileSync(file, text);
+  if (changed) { writeFileSync(file, text); remember(text, built); }
   return changed;
 }
 
@@ -176,6 +178,7 @@ export async function checkOfficial(log, file = 'races.txt', now = Date.now()) {
     && now - dayStart(r) > 18 * 3600000 && now - dayStart(r) < 45 * DAY);   // from 6 PM on race day, for 45 days
   if (!todo.length) return false;
   let changed = false;
+  const confirmed = [];   // into the maths check's answer key
   const pages = new Map();
   const get = async id => { if (!pages.has(id)) pages.set(id, await fisPage(id)); return pages.get(id); };
   for (const race of todo) {
@@ -199,7 +202,7 @@ export async function checkOfficial(log, file = 'races.txt', now = Date.now()) {
         const tries = RP.LEVELS.map(level => ({ level, ...compare(race, rows, level) }));
         const c = tries.find(t => t.ok) || tries.reduce((a, b) => (b.problems.length < a.problems.length ? b : a));
         if (c.ok) {
-          text = mark(text, race.id, id, codexOf(html)); changed = true; done = true;
+          text = mark(text, race.id, id, codexOf(html)); changed = true; done = true; confirmed.push({ id: race.id, level: c.level.id });
           log(`official: ${race.id} matches FIS race ${id} for all ${c.checked} finishers (${c.level.id}), marked official`);
           break;
         }
@@ -209,7 +212,7 @@ export async function checkOfficial(log, file = 'races.txt', now = Date.now()) {
       if (!done) log('official: ' + why);
     } catch (e) { log(`official: ${race.id}: ${e.message}`); }
   }
-  if (changed) writeFileSync(file, text);
+  if (changed) { writeFileSync(file, text); remember(text, confirmed); }
   return changed;
 }
 

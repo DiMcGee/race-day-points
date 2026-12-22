@@ -58,6 +58,10 @@ For a FIS race that isn't on live-timing.com (timed with Vola, shown on FIS live
 
 To preview one without changing anything: run **Official results** with `fis:<FIS race id>` in the box.
 
+## The maths check
+
+`tests/check.mjs` recomputes every race FIS has confirmed and compares each penalty and finisher's FIS points with the answer key in `tests/expected.json`, and makes sure the page's script compiles. The **Publish site** workflow runs it whenever the page's code (`index.html`, `calc.js`) has changed, and doesn't publish if anything is off, so the site stays on the last good version. Races join the answer key by themselves when they're marked official. Run it by hand with `node tests/check.mjs`.
+
 ## After an event
 
 1. Save each race's final results into `races.txt` (in place of any `placeholder=1` start list), so the site no longer depends on its live feed.
