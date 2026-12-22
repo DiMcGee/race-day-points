@@ -734,6 +734,9 @@ function renderStats(R){
 
 function renderDay(g, race){
   const R = res(race), lv = levelFor(race), w = R.ranked ? R.rows[0] : null, live = R.live;
+  // Run 2 estimates use the run 2 pace so far once 3 racers have both runs in (calc.js); say which, live.
+  const paced = live && R.paceFrom >= 3, pct = Math.round(Math.abs(R.pace - 1) * 1000) / 10;
+  const paceWord = pct ? `${pct}% ${R.pace >= 1 ? 'slower' : 'faster'} than their run 1` : 'the same as their run 1';
   const dk = RP.raceDate(race).key, nextL = RP.listForResult(dk);
   $('seriesCtl').hidden = true;
   const clubs = [...new Set(R.rows.map(r => r.club).filter(Boolean))];
@@ -746,7 +749,7 @@ function renderDay(g, race){
   $('board').innerHTML = w
     ? `<div><span class="k">${live ? 'Penalty so far' : 'Race penalty'}</span><span class="v">${P(R.applied)}</span>
       <span class="s">${R.given ? 'from FIS\'s official results' : `${P(R.calc)}${R.adder ? ' + ' + P(R.adder) + ' adder' : ''}${R.minApplied ? ', raised to the ' + P(R.min) + ' minimum' : ' · min ' + P(R.min)}`}</span></div>
-      <div class="side"><span class="k">${live ? 'Leader' : 'Winner'}</span><b>${esc(w.name)}</b><span class="s">${w.projected ? '≈' : ''}${esc(T(w.est))}${live ? (w.projected ? ' if run 2 holds pace' : '') : ` · ${R.finishers} of ${R.starters} finished`}</span>
+      <div class="side"><span class="k">${live ? 'Leader' : 'Winner'}</span><b>${esc(w.name)}</b><span class="s">${w.projected ? '≈' : ''}${esc(T(w.est))}${live ? (w.projected ? (paced ? ' at the run 2 pace so far' : ' if run 2 matches run 1') : '') : ` · ${R.finishers} of ${R.starters} finished`}</span>
       ${lands}</div>`
     : `<div><span class="k">${live ? 'Penalty so far' : 'Race penalty'}</span><span class="v">-</span><span class="s">${live ? 'Starts with the first finishers' : 'Waiting for finishers'}</span></div><div class="side"><span class="k">${live ? 'On the start list' : 'Started'}</span><b>${live ? R.rows.length : R.starters}</b>${lands}</div>`;
 
@@ -776,7 +779,9 @@ function renderDay(g, race){
   const ltUrl = race.placeholder ? 'https://www.live-timing.com/races.php' : 'https://www.live-timing.com/race2.php?r=' + encodeURIComponent(race.id);
   // How to read the list mid-race: ≈ rows (red edge) are estimates until run 2 is in
   $('listKey').hidden = !(live && R.rows.some(r => r.projected));
-  $('listKey').innerHTML = `<span class="proj"><b>≈ Estimate</b>run 1 is in, run 2 still to come. Scored as if run 2 matches run 1.</span>`
+  $('listKey').innerHTML = `<span class="proj"><b>≈ Estimate</b>run 1 is in, run 2 still to come. ${paced
+      ? `Scored at the run 2 pace so far: the ${R.paceFrom} racers with both runs in were ${paceWord}.`
+      : 'Scored as if run 2 matches run 1, until 3 racers have both runs in. Then it follows the run 2 pace.'}</span>`
     + `<span><b>No ≈</b>both runs done. Every score can still shift a little until the last racer is down.</span>`;
   $('count').innerHTML = `${status} ${rows.length} of ${R.rows.length} racers · tap a racer for their scorecard${race.source === 'fis' ? '' : ` · <a href="${ltUrl}">live timing</a>`}${race.fis ? ` · <a href="https://www.fis-ski.com/DB/general/results.html?sectorcode=AL&raceid=${encodeURIComponent(race.fis)}">FIS results</a>` : ''}`;
   // While a run is going, the racers on course and the last three down sit above the results, the way live
