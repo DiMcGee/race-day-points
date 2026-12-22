@@ -46,8 +46,12 @@ jobs:
           fi
       - name: Keep probed pages
         if: startsWith(inputs.mode, 'probe')
-        uses: actions/upload-artifact@v4
-        with:
-          name: probe
-          path: probe
-          retention-days: 3
+        run: |
+          # to a scratch branch of their own, never main: git fetch origin probe-pages
+          git config user.name "race-day-points-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q --orphan probe-pages
+          git rm -rq --cached . > /dev/null
+          git add probe
+          git commit -q -m "Probed FIS pages"
+          git push -qf origin probe-pages
