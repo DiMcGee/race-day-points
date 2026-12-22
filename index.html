@@ -331,7 +331,7 @@ tr.sum td{font-weight:600;border-bottom:0}
 <p>But when your racer crosses the line and asks “what did I score?”... the next question is always “is that good?” So we built for both. Race Day Points shows the penalty, every racer's score and what it means for the next FIS list, even mid-race, in plain words. Pick your club and your racers light up.</p>
 <p>Built for FIS races in Alberta and BC... and everyone who comes to them, wherever home is. Racing somewhere else? Any race on live timing can be added at the bottom of the page.</p>
 </div>
-<p>Times and list points come from live-timing.com until FIS posts the official results. The penalty follows the FIS Alpine Points Rules 2026/27, and every race checked so far has matched FIS's official results to the hundredth. Next-list numbers are estimates until FIS publishes the list.</p>
+<p>Times and list points come from live-timing.com until FIS posts the official results. Each racer's other results this season and their base list points come from their FIS profile, and every scorecard shows when it was last checked. The penalty follows the FIS Alpine Points Rules 2026/27, and every race checked so far has matched FIS's official results to the hundredth. Next-list numbers are estimates until FIS publishes the list.</p>
 <p>During a race, scores marked ≈ are estimates. Racers still to run 2 are scored as if run 2 matches run 1, then at the run-2 pace once three racers have finished both runs. The penalty and the leader's time can still change until the last racer is down.</p>
 <p id="dbNote"></p>
 <p class="fresh">Races come in by themselves from FIS's calendar: every FIS race in Alberta and BC, live when it's on live timing and official once FIS confirms it. <button type="button" class="linkish" data-add="1">Add another race from live timing</button></p>
@@ -878,8 +878,8 @@ function explain(F, D, p, pNow){
         ? ` Until now ${F} had ${pNow.n === 1 ? 'one result, so FIS added 20% twice' : 'two results, so FIS added 20%'}. A third result drops that add-on, which is why the number falls so much.` : '');
     case 'bl-few': return `${F} has base list points (${bl}) from last season. FIS keeps those until ${F} has 3 ${D} results this season. ${F} has ${n === 0 ? 'none yet' : n}.`;
     case 'bl-better': return `The average of ${F}'s best 3 ${D} scores (${P(p.avg)}) doesn't beat the base list (${bl}), so FIS keeps the base list.`;
-    case 'one': return `One ${D} result and no base list points, so FIS adds 20% twice: ${P(p.used[0].pts)} → ${P(p.step)} → ${P(p.pts)}.`;
-    case 'two': return `Two ${D} results and no base list points, so FIS averages them (${P(p.step)}) and adds 20%: ${P(p.pts)}.`;
+    case 'one': return `One ${D} result and no base list points, so FIS adds 20% twice: ${P(p.used[0].pts)} × 1.2 × 1.2 = ${P(p.pts)}.`;
+    case 'two': return `Two ${D} results and no base list points, so FIS averages them and adds 20%: (${P(p.used[0].pts)} + ${P(p.used[1].pts)}) ÷ 2 × 1.2 = ${P(p.pts)}.`;
     case 'none': return `No ${D} finishes yet this season, so no ${D} list yet. ${F}'s first finish counts with 20% added twice.`;
     case 'avg-bl-unknown': return `The average of ${F}'s best 3 ${D} scores. If ${F} has lower base list points, FIS keeps those instead.`;
     default: return `This depends on whether ${F} has base list points from last season.`;
