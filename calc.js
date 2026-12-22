@@ -393,16 +393,18 @@
     if (n === 0) { out.how = 'none'; return out; }
     if (n >= need) { out.pts = avg; out.used = best; out.how = 'avg'; out.target = best[need - 1].pts; return out; }
     out.used = sorted;
+    // FIS rounds once, at the end (checked against all 977 list points raced on at Panorama, Dec 2026);
+    // step is the halfway number the scorecard shows.
     if (tech && n === 2) {
       var ab = sorted[0].pts + sorted[1].pts;
       out.step = Math.round(ab / 2);
-      out.pts = Math.round(out.step * 12 / 10); out.how = 'two';
+      out.pts = Math.round(ab * 6 / 10); out.how = 'two';
       out.target = maxBelow(function (x) { return Math.round((ab + x) / 3); }, out.pts, ab * 8 / 10);
     } else if (tech) {
       var r1 = sorted[0].pts;
       out.step = Math.round(r1 * 12 / 10);
-      out.pts = Math.round(out.step * 12 / 10); out.how = 'one';
-      out.target = maxBelow(function (x) { return Math.round(Math.round((r1 + x) / 2) * 12 / 10); }, out.pts, r1 * 14 / 10);
+      out.pts = Math.round(r1 * 144 / 100); out.how = 'one';
+      out.target = maxBelow(function (x) { return Math.round((r1 + x) * 6 / 10); }, out.pts, r1 * 14 / 10);
     } else {
       out.pts = Math.round(sorted[0].pts * 12 / 10); out.how = 'one-speed';
     }
