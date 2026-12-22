@@ -57,7 +57,7 @@ select,input[type=search],input[type=text],textarea{width:100%;min-height:44px;p
 .updbar button{min-height:40px;padding:0 16px;border:0;border-radius:999px;background:#fff;color:#0b2f5c;font:inherit;font-weight:700;cursor:pointer}
 </style>
 </head>
-<body>
+<body class="booting">
 <div class="updbar" id="updateBar" role="status" hidden><span>Race Day Points has an update</span><button type="button" id="updateBtn">Reload</button></div>
 
 <header class="band">
@@ -311,6 +311,8 @@ tr.sum td{font-weight:600;border-bottom:0}
 
 <footer class="foot">
 <style>
+/* While the first results load, everything under the title waits, so nothing jumps when they arrive */
+.booting main.wrap,.booting footer.foot,.booting #board,.booting #liveRow,.booting #seriesRow,.booting #genderSeg,.booting #navRow{visibility:hidden}
 .foot{margin-top:28px;padding:22px 0 36px;border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 .foot .wrap{display:grid;gap:12px}
 .foot p{margin:0;max-width:70ch}.foot p:empty{display:none}
@@ -1220,6 +1222,8 @@ function start(d){
   if (S.smode !== 'cup') S.smode = 'fis';
   delete S.home;
   $('q').value = S.q || ''; $('custom').value = S.custom || ''; $('raceUrl').value = S.url || ''; $('raw').value = S.raw || '';
+  const reveal = () => document.body.classList.remove('booting');
+  setTimeout(reveal, 6000);   // never stays hidden
   const get = (u, as) => fetch(u).then(r => { if (!r.ok) throw new Error(r.status); return as === 'json' ? r.json() : r.text(); });
   Promise.all([get('races.txt'), get('athletes.json', 'json').catch(() => ({ athletes: [] }))])
     .then(([t, a]) => {
@@ -1227,9 +1231,9 @@ function start(d){
       seed.forEach(r => { r.srv = +r.srv || 0; r.updated = +r.updated || 0; });
       (a.athletes || []).forEach(x => { x.checked = x.checked || a.checked; seedAth[rkey(x)] = x; });
       loaded = true; render();
-      loadFeeds(true);
+      Promise.race([loadFeeds(true), new Promise(r => setTimeout(r, 3000))]).then(reveal, reveal);   // show the page once live results are in, or after 3 s
     })
-    .catch(() => { $('title').textContent = 'Results could not load'; $('meta').textContent = 'Reload the page to try again.'; });
+    .catch(() => { $('title').textContent = 'Results could not load'; $('meta').textContent = 'Reload the page to try again.'; reveal(); });
   initDb();
 }
 const hot = window.claude && window.claude.hot;
