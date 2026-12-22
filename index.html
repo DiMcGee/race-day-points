@@ -247,6 +247,13 @@ tr.sum td{font-weight:600;border-bottom:0}
 .rk small{display:block;font-size:13px;color:var(--mute);margin-top:3px}
 .row.out .rk b,.row.wait .rk b{font-size:19px;color:var(--mute)}
 .row.proj{background-image:linear-gradient(90deg,var(--red) 3px,transparent 3px)}
+.nowhead{list-style:none;padding:16px 8px 4px;font:700 14px/1.2 "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.nowhead:first-child{padding-top:2px}
+.row .rk b.oc,.row .ocs{color:var(--red)}
+.row .rk small.ocs{white-space:nowrap;letter-spacing:-.01em}
+.row .rk b.oc{font-size:19px;animation:ocpulse 1.4s ease-in-out infinite}
+@keyframes ocpulse{50%{opacity:.3}}
+@media (prefers-reduced-motion:reduce){.row .rk b.oc{animation:none}}
 .key{display:grid;gap:6px;margin:8px 0 6px;padding:10px 12px;border-radius:10px;background:var(--tint);font-size:14px;line-height:1.35;color:var(--mute)}
 .key span{padding-left:11px}
 .key .proj{background-image:linear-gradient(90deg,var(--red) 3px,transparent 3px)}
@@ -772,26 +779,42 @@ function renderDay(g, race){
   $('listKey').innerHTML = `<span class="proj"><b>≈ Estimate</b>run 1 is in, run 2 still to come. Scored as if run 2 matches run 1.</span>`
     + `<span><b>No ≈</b>both runs done. Every score can still shift a little until the last racer is down.</span>`;
   $('count').innerHTML = `${status} ${rows.length} of ${R.rows.length} racers · tap a racer for their scorecard${race.source === 'fis' ? '' : ` · <a href="${ltUrl}">live timing</a>`}${race.fis ? ` · <a href="https://www.fis-ski.com/DB/general/results.html?sectorcode=AL&raceid=${encodeURIComponent(race.fis)}">FIS results</a>` : ''}`;
-  $('rows').innerHTML = rows.map(r => rowDay(r, race, R.disc.code, dk)).join('') || '<li class="empty">No racers match.</li>';
+  // While a run is going, the racers on course and the last three down sit above the results, the way live
+  // timing shows them, with their scores. A search shows just its matches.
+  const run = live && !S.q ? (R.state === 'run2' ? 2 : R.state === 'run1' ? 1 : 0) : 0;
+  let now = '';
+  if (run) {
+    const cur = r => run === 2 ? r.r2 : r.r1;
+    const on = R.rows.filter(r => cur(r).oc);
+    const down = R.rows.filter(r => { const x = cur(r); return x.t != null || (x.s && x.s !== 'DNS'); })
+      .sort((a, b) => (b.ms || 0) - (a.ms || 0)).slice(0, 3);
+    const sec = (title, list) => list.length ? `<li class="nowhead">${title}</li>` + list.map(r => rowDay(r, race, R.disc.code, dk)).join('') : '';
+    now = sec('On course', on) + sec(down.length === 1 ? 'Last racer down' : `Last ${down.length} down`, down);
+    if (now) now += '<li class="nowhead">Results</li>';
+  }
+  $('rows').innerHTML = now + (rows.map(r => rowDay(r, race, R.disc.code, dk)).join('') || '<li class="empty">No racers match.</li>');
   exportRows = rows.map(r => ({ Rank: r.est != null ? (r.projected ? '≈' : '') + r.rank : r.wait1 ? 'to run' : (r.r1.t != null ? r.r2.s : r.r1.s), Racer: r.name, Club: r.club, Class: r.cls, Bib: r.bib, Time: (r.projected ? '≈' : '') + T(r.est), 'Race points': P(r.rp), Score: (r.projected ? '≈' : '') + P(r.result), 'List points': P(r.fp), 'vs list': r.delta == null ? '' : P(r.delta) }));
 }
 
 function rowDay(r, race, D, dk){
   const fin = r.total != null, proj = !!r.projected, has = fin || proj, home = S.homes.includes(r.club), k = rkey(r);
+  const oc = !!(r.r1.oc || r.r2.oc);   // on course right now, says live timing
   const ol = outlook(k, D, dk), E = proj ? ' class="est"' : '';
   const nx = ol && ol.pNext.pts != null && r.fp != null && ol.pNext.pts !== r.fp ? `<small class="nx">next list ${proj ? '≈' : ''}${P(ol.pNext.pts)}</small>` : '';
   const rk = has
-    ? `<b${E}>${S.cls ? r.clsRank : r.rank}</b><small>${S.cls ? ord(r.rank) + ' overall' : r.cls ? esc(r.cls) + ' ' + ord(r.clsRank) : ''}</small>`
+    ? `<b${E}>${S.cls ? r.clsRank : r.rank}</b>${oc ? '<small class="ocs">on course</small>' : `<small>${S.cls ? ord(r.rank) + ' overall' : r.cls ? esc(r.cls) + ' ' + ord(r.clsRank) : ''}</small>`}`
+    : oc ? '<b class="oc" aria-hidden="true">●</b><small class="ocs">on course</small>'
     : r.wait1 ? '<b>-</b><small>to run</small>'
     : `<b>${esc(r.r1.t != null ? r.r2.s : r.r1.s)}</b><small>run ${r.r1.t != null ? 2 : 1}</small>`;
   const line = fin ? `${T(r.total)} · ${T(r.r1.t)} + ${T(r.r2.t)}${r.behind ? ' · +' + T(r.behind) : ''}`
-    : proj ? `Run 1 ${T(r.r1.t)} · run 2 to come`
+    : proj ? `Run 1 ${T(r.r1.t)} · ${oc ? 'on course now' : 'run 2 to come'}`
+    : oc ? 'On course now'
     : r.wait1 ? 'Still to run'
     : (r.r1.t != null ? 'Run 1 ' + T(r.r1.t) : 'No finish');
   const pts = has
     ? `<b${E}>${P(r.result)}</b>${r.delta != null ? `<span class="chip${r.delta < 0 ? ' up' : ''}">${r.delta < 0 ? '−' + P(-r.delta) + ' better' : '+' + P(r.delta)}</span><small>list ${P(r.fp)}</small>` : (race.source === 'fis' ? '' : '<small>first FIS score</small>')}${nx}`
     : `<b class="na">-</b>${r.fp != null ? `<small>list ${P(r.fp)}</small>` : ''}${nx}`;
-  return `<li class="row${home ? ' home' : ''}${has ? '' : r.wait1 ? ' wait' : ' out'}${proj ? ' proj' : ''}" data-k="${esc(k)}" data-r="${esc(race.id)}" tabindex="0"><div class="rk">${rk}</div>
+  return `<li class="row${home ? ' home' : ''}${has || oc ? '' : r.wait1 ? ' wait' : ' out'}${oc ? ' oc' : ''}${proj ? ' proj' : ''}" data-k="${esc(k)}" data-r="${esc(race.id)}" tabindex="0"><div class="rk">${rk}</div>
     <div class="who"><b>${flagOf(r.club)}${esc(r.name)}</b><span>${tag(r)}</span><span>${line}</span></div>
     <div class="pts">${pts}</div></li>`;
 }

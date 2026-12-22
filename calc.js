@@ -109,6 +109,12 @@
       order.forEach(function (r, i) { if (out2(r)) lastPos = i; });
       order.forEach(function (r, i) { if (i > lastPos && !out2(r)) r.r2 = WAIT(); });
     }
+    // A racer live timing shows "On Course" hasn't finished yet: score them like anyone still to come (still to
+    // run, or estimated from run 1) and remember they're on course.
+    rs.forEach(function (r) {
+      if (r.r1.s === 'ONCOURSE') { r.r1 = WAIT(); r.r1.oc = true; }
+      if (r.r2.s === 'ONCOURSE') { r.r2 = WAIT(); r.r2.oc = true; }
+    });
     return race;
   }
 
