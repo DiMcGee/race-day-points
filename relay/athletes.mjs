@@ -213,6 +213,11 @@ export async function update({ write = true, limit = Infinity, keyOnly = false, 
   const recentFrom = addDays(today, -RECENT), staleBefore = addDays(today, -STALE);
   const due = s => { const a = known.get(s.key); return !a || !a.checked || (a.checked < today && (s.last >= recentFrom || a.checked < staleBefore)); };
   const keyKeys = new Set(key.athletes.map(rkey));
+  // Everyone already read today (a second run the same day): nothing to read, so leave FIS alone.
+  if (!keyOnly && ![...site.values()].some(s => ids.has(s.key) && due(s))) {
+    log(`all ${site.size} racers were already read from FIS today: nothing to do`);
+    return { ok: true, changed: false };
+  }
   const order = [...key.athletes.map(a => site.get(rkey(a)) || { key: rkey(a), name: a.name, nat: a.nat, club: a.club, last: '', races: [], fin: {} }),
     ...[...site.values()].filter(s => ids.has(s.key) && !keyKeys.has(s.key) && due(s)).sort((a, b) => b.last.localeCompare(a.last) || a.name.localeCompare(b.name))];
   const todo = keyOnly ? order.slice(0, key.athletes.length) : order.slice(0, Math.max(key.athletes.length, Math.min(order.length, limit)));

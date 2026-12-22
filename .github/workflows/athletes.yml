@@ -27,6 +27,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main   # a run that waited its turn starts from the latest data, not from when it was queued
       - uses: actions/setup-node@v4
         with:
           node-version: 20
