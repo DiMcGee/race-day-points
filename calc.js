@@ -208,12 +208,15 @@
       o.total = r.r1.t != null && r.r2.t != null ? r.r1.t + r.r2.t : null;
       return o;
     });
-    // Live race: project run 2 for racers still to go. Until 3 racers have finished both runs,
-    // run 2 is assumed to match run 1 (as FIS Nerd does); after that, the run-2 pace so far is used.
+    // Live race: project run 2 for racers still to go at the run 2 pace so far, the median of run 2 ÷ run 1
+    // among racers with both runs in, from the first one down (run 2 can run 10% faster or slower than run 1).
+    // Until 3 are in, the pace is held between 0.85 and 1.15 so one odd run can't swing everyone far.
+    // Replaying Panorama's run 2s, this halved how far the first finishers sat from their final place.
     var live = rows.some(function (r) { return r.wait1 || r.wait2; });
     var ratios = rows.filter(function (r) { return r.total != null && r.r2.t > 0; })
       .map(function (r) { return r.r2.t / r.r1.t; }).sort(function (a, b) { return a - b; });
-    var m = ratios.length, k = m >= 3 ? (m % 2 ? ratios[(m - 1) / 2] : (ratios[m / 2 - 1] + ratios[m / 2]) / 2) : 1;
+    var m = ratios.length, k = m ? (m % 2 ? ratios[(m - 1) / 2] : (ratios[m / 2 - 1] + ratios[m / 2]) / 2) : 1;
+    if (m && m < 3) k = Math.min(1.15, Math.max(0.85, k));
     rows.forEach(function (r) {
       r.proj = r.wait2 ? r.r1.t + Math.round(r.r1.t * k) : null;
       r.est = r.total != null ? r.total : r.proj;

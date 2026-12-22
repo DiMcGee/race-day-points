@@ -737,7 +737,7 @@ function renderStats(R){
 function renderDay(g, race){
   const R = res(race), lv = levelFor(race), w = R.ranked ? R.rows[0] : null, live = R.live;
   // Run 2 estimates use the run 2 pace so far once 3 racers have both runs in (calc.js); say which, live.
-  const paced = live && R.paceFrom >= 3, pct = Math.round(Math.abs(R.pace - 1) * 1000) / 10;
+  const paced = live && R.paceFrom >= 1, pct = Math.round(Math.abs(R.pace - 1) * 1000) / 10;
   const paceWord = pct ? `${pct}% ${R.pace >= 1 ? 'slower' : 'faster'} than their run 1` : 'the same as their run 1';
   const dk = RP.raceDate(race).key, nextL = RP.listForResult(dk);
   $('seriesCtl').hidden = true;
@@ -781,10 +781,10 @@ function renderDay(g, race){
   const ltUrl = race.placeholder ? 'https://www.live-timing.com/races.php' : 'https://www.live-timing.com/race2.php?r=' + encodeURIComponent(race.id);
   // How to read the list mid-race: ≈ rows (red edge) are estimates until run 2 is in
   $('listKey').hidden = !(live && R.rows.some(r => r.projected));
-  $('listKey').innerHTML = `<span class="proj"><b>≈ Estimate</b>run 1 is in, run 2 still to come. ${paced
-      ? `Scored at the run 2 pace so far: the ${R.paceFrom} racers with both runs in were ${paceWord}.`
-      : 'Scored as if run 2 matches run 1, until 3 racers have both runs in. Then it follows the run 2 pace.'}</span>`
-    + `<span><b>No ≈</b>both runs done. Every score can still shift a little until the last racer is down.</span>`;
+  $('listKey').innerHTML = `<span class="proj"><b>≈ Pace estimate</b>run 1 is in, run 2 still to come. ${paced
+      ? `Scored at the run 2 pace so far: ${R.paceFrom === 1 ? 'the 1 racer' : `the ${R.paceFrom} racers`} with both runs in ${R.paceFrom === 1 ? 'was' : 'were'} ${paceWord}.`
+      : 'Scored as if run 2 matches run 1, until the first racer has both runs in. Then it follows the run 2 pace.'}</span>`
+    + `<span><b>No ≈</b>both runs done. Places and scores still move until the last racer is down, since they're measured against the estimates.</span>`;
   $('count').innerHTML = `${status} ${rows.length} of ${R.rows.length} racers · tap a racer for their scorecard${race.source === 'fis' ? '' : ` · <a href="${ltUrl}">live timing</a>`}${race.fis ? ` · <a href="https://www.fis-ski.com/DB/general/results.html?sectorcode=AL&raceid=${encodeURIComponent(race.fis)}">FIS results</a>` : ''}`;
   // While a run is going, the racers on course and the last three down sit above the results, the way live
   // timing shows them, with their scores. A search shows just its matches.
@@ -979,7 +979,7 @@ function renderSheet(){
   const ol = outlook(o.k, D, dt.key), nextL = RP.listForResult(dt.key), curL = RP.listValidOn(dt.key);
   const badge = live ? `<span class="badge live">${proj ? 'Live estimate' : 'Live'}</span>`
     : race.status === 'official' ? '<span class="badge ok">Official on FIS</span>' : '<span class="badge">Unofficial until FIS posts it</span>';
-  const paced = R.state === 'run2' && R.paceFrom >= 3, pct = Math.round(Math.abs(R.pace - 1) * 1000) / 10;
+  const paced = R.state === 'run2' && R.paceFrom >= 1, pct = Math.round(Math.abs(R.pace - 1) * 1000) / 10;
 
   let today;
   if (fin || proj) {
