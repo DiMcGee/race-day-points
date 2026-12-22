@@ -1,14 +1,15 @@
 name: Racer profiles
 # Updates athletes.json from FIS: each racer's season results and base list points, so the site can
-# estimate every racer's next FIS list (relay/athletes.mjs). The Live timing bot starts this once a day.
-# Modes: full (default) updates the file; check compares with what's there, changing nothing;
-# probe <competitor id> prints a profile's pages.
+# estimate every racer's next FIS list (relay/athletes.mjs). The Live timing bot starts this when a run ends
+# with nothing left racing. Modes: full (default) updates the file; preview [n] does everything but write,
+# reading at most n profiles; check compares FIS with the hand-checked racers (tests/athletes-key.json);
+# probe <competitor ids or addresses> saves FIS pages to the probe-pages branch.
 
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'full, check, or probe <competitor id>'
+        description: 'full, preview [n], check, or probe <ids|urls>'
         required: false
         default: 'full'
 
@@ -40,8 +41,10 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add athletes.json
             git commit -q -m "Racer profiles from FIS"
-            git pull -q --rebase --autostash -X theirs origin main
-            git push -q origin HEAD:main
+            for i in 1 2 3; do
+              git pull -q --rebase --autostash -X theirs origin main && git push -q origin HEAD:main && break
+              sleep 15
+            done
             gh workflow run pages.yml
           fi
       - name: Keep probed pages
