@@ -1,7 +1,7 @@
 {
   "name": "Race Day Points",
   "short_name": "Race Day Points",
-  "description": "FIS scores, race penalties and next-list estimates for Alberta and BC ski racers.",
+  "description": "FIS scores, race penalties and next-list estimates for every FIS race in Alberta and BC.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
