@@ -496,6 +496,26 @@ const PROV = { AASA: 'AB', BCA: 'BC', AOA: 'ON', SQA: 'QC' };
 const ASSOC = { AASA: 'Alberta Alpine', BCA: 'BC Alpine', AOA: 'Alpine Ontario', SQA: 'Ski Québec Alpin', ACA: 'Alpine Canada' };
 // Full club names, where each club is, and the state of US clubs (club-names.txt). US racers show their club's state.
 let clubNames = new Map();
+const parseClubNames = text => new Map(String(text || '').split(/\r?\n/).filter(l => l && l[0] !== '#' && l.includes('|')).map(l => l.split('|'))
+  .map(([code, name, where, state]) => [code.trim().toUpperCase(), { name: (name || '').trim(), where: (where || '').trim(), state: (state || '').trim() }]));
+// Racer records and club names change during the day (the racer update, Alpine Canada's entry files). Open pages
+// fetch them again every 15 minutes and when they come back on screen, and redraw only if something changed.
+let lastData = { ath: '', clubs: '' }, dataAt = 0;
+async function refreshData(){
+  if (!loaded || Date.now() - dataAt < 15 * 60000) return;
+  dataAt = Date.now();
+  const t = Date.now(), get = (u, json) => fetch(u + '?t=' + t, { cache: 'no-store' }).then(r => r.ok ? (json ? r.json() : r.text()) : null).catch(() => null);
+  const [a, cn] = await Promise.all([get('athletes.json', true), get('club-names.txt')]);
+  const athText = a ? JSON.stringify(a) : lastData.ath, clubText = cn != null ? cn : lastData.clubs;
+  if (athText === lastData.ath && clubText === lastData.clubs) return;
+  if (a && athText !== lastData.ath && Array.isArray(a.athletes) && a.athletes.length) {
+    const next = {}; a.athletes.forEach(x => { x.checked = x.checked || a.checked; next[rkey(x)] = x; });
+    seedAth = next; listCheck = a.listCheck || listCheck;
+  }
+  if (clubText !== lastData.clubs) clubNames = parseClubNames(clubText);
+  lastData = { ath: athText, clubs: clubText };
+  render(); renderChecks();
+}
 const clubInfo = c => clubNames.get(String(c || '').toUpperCase()) || null;
 const provOf = (k, club) => {
   const a = athlete(k); if (a && PROV[a.ptso]) return PROV[a.ptso];
@@ -1350,6 +1370,7 @@ async function updateRace(id){
 let refreshing = false;
 async function tick(){
   if (refreshing || document.hidden || !loaded) return;
+  refreshData();   // every 15 minutes at most: new racer records and club names
   if (todayKey() !== seenDay) { freshView(); render(); }   // past midnight with the page open: move to the new day
   refreshing = true;
   try {
@@ -1520,8 +1541,7 @@ function start(d){
   const get = (u, as) => fetch(u).then(r => { if (!r.ok) throw new Error(r.status); return as === 'json' ? r.json() : r.text(); });
   Promise.all([get('races.txt'), get('athletes.json', 'json').catch(() => ({ athletes: [] })), get('club-names.txt').catch(() => '')])
     .then(([t, a, cn]) => {
-      clubNames = new Map(String(cn).split(/\r?\n/).filter(l => l && l[0] !== '#' && l.includes('|')).map(l => l.split('|'))
-        .map(([code, name, where, state]) => [code.trim().toUpperCase(), { name: (name || '').trim(), where: (where || '').trim(), state: (state || '').trim() }]));
+      clubNames = parseClubNames(cn); lastData = { ath: JSON.stringify(a), clubs: String(cn) }; dataAt = Date.now();
       seed = RP.parseSeed(t);
       seed.forEach(r => { r.srv = +r.srv || 0; r.updated = +r.updated || 0; });
       (a.athletes || []).forEach(x => { x.checked = x.checked || a.checked; seedAth[rkey(x)] = x; });
