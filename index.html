@@ -164,6 +164,33 @@ tr.sum td{font-weight:600;border-bottom:0}
 </div>
 </section>
 
+<section class="card" id="favCard" hidden>
+<style>
+#favCard .in{padding:14px 16px 10px}
+#favCard h2{margin:0;font-size:20px;line-height:1.15}
+.fv-row{display:flex;gap:10px;margin:10px -16px 0;padding:2px 16px 6px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 16px;-webkit-overflow-scrolling:touch}
+.fv{position:relative;flex:0 0 auto;width:min(74%,260px);scroll-snap-align:start}
+.fv-open{display:grid;align-content:start;gap:3px;width:100%;min-height:100%;padding:12px 40px 12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:inherit;font:inherit;text-align:left;cursor:pointer}
+div.fv-open{cursor:default}
+.fv-open .nm{font-weight:700;line-height:1.25}
+.fv-open small{font-size:14px;color:var(--mute)}
+.fv-today{font-size:15px;font-weight:600;color:var(--blue)}
+.fv-ev{font-size:15px;font-variant-numeric:tabular-nums}
+.fv-ev em{display:inline-block;min-width:30px;font-style:normal;font-weight:600;color:var(--mute)}
+.fv-x{position:absolute;top:2px;right:2px;width:40px;height:40px;border:0;border-radius:10px;background:none;color:var(--mute);font-size:22px;line-height:1;cursor:pointer}
+.fav{margin-right:4px;font-style:normal;color:#d99a00}
+#shName .fav{font-size:.8em}
+.sh-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btn.fol[aria-pressed="true"]{border-color:var(--blue);background:var(--tint);color:var(--blue)}
+.sc tr.cur td{font-weight:600}
+</style>
+<div class="in">
+<h2>Your racers</h2>
+<div class="fv-row" id="favRow" role="list"></div>
+<p class="note" id="favNote">Now → next FIS list, estimated. Tap a racer for their card.</p>
+</div>
+</section>
+
 <details class="card" id="statsCard" hidden>
 <style>
 #statsCard>summary{background:var(--tint);border-radius:13px}
@@ -375,7 +402,7 @@ tr.sum td{font-weight:600;border-bottom:0}
 <p id="dbNote"></p>
 <p class="fresh">Races come in by themselves from FIS's calendar: every FIS race in Alberta and BC, live when it's on live timing and official once FIS confirms it. <button type="button" class="linkish" data-add="1">Add another race from live timing</button></p>
 <p class="fresh">Want your area's races here, spotted something off, or have an idea? <a class="linkish" href="https://tally.so/r/o9ORye" target="_blank" rel="noopener">Tell Mama McGee</a>.</p>
-<p id="freshWrap" class="fresh"><button type="button" class="linkish" id="freshBtn">Start fresh on this phone</button><br><span class="note">Clears your picked clubs, races you added and settings here. The built-in races stay.</span></p>
+<p id="freshWrap" class="fresh"><button type="button" class="linkish" id="freshBtn">Start fresh on this phone</button><br><span class="note">Clears your picked clubs, racers you follow, races you added and settings here. The built-in races stay.</span></p>
 </div>
 </footer>
 
@@ -435,10 +462,11 @@ const an = D => /^(SL|SG|AC)$/.test(D) ? 'an' : 'a';
 const short = key => { const t = RP.dayT(key); if (!isFinite(t)) return key || ''; const d = new Date(t); return MONS[d.getUTCMonth()] + ' ' + d.getUTCDate(); };
 const PREF = 'rdp.prefs.v1', LOCAL = 'rdp.races.v1', LOCALA = 'rdp.athletes.v1';
 const inArtifact = !!(window.claude && window.claude.use);
-const S = { series:'', gender:'', day:'', q:'', cls:'', club:'', smode:'fis', sdisc:'', scale:'wc', custom:'', byClass:false, levels:{}, homes:[], clubOpen:false, statsOpen:false, add:false, url:'', raw:'', open:null };
+const S = { series:'', gender:'', day:'', q:'', cls:'', club:'', smode:'fis', sdisc:'', scale:'wc', custom:'', byClass:false, levels:{}, homes:[], follow:[], clubOpen:false, statsOpen:false, add:false, url:'', raw:'', open:null };
 const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const feedUrl = id => `https://www.live-timing.com/includes/aj_race.php?r=${encodeURIComponent(id)}&&m=1&u=0`;
 let seed = [], added = [], seedAth = {}, dbAth = {}, db = null, loaded = false, exportRows = [], lastFocus = null, listCheck = null;
+let pendingFollow = [], followNote = '', shareNote = null;
 const cache = new Map();
 let nowExpiry = 0;   // when the live list's "last 3 down" should clear (renderDay)
 const DOWN_FOR = 3 * 60000;
@@ -660,6 +688,68 @@ function outlook(k, D, dateKey){
   return { rec, bl, nextL, curL, after, before, pNext: RP.project(D, bl, after), pNow: RP.project(D, bl, before) };
 }
 
+// ---- following racers ----
+// S.follow holds the racers' keys (NAME|NAT), kept on this phone. Their season shows in "Your racers" at the top,
+// on their card, and a star marks them on every list.
+const isFav = k => S.follow.includes(k);
+const favMark = k => isFav(k) ? '<i class="fav" title="You follow this racer">★</i>' : '';
+const SEASON_EVENTS = [['SL', 'Slalom'], ['GS', 'Giant slalom'], ['SG', 'Super G'], ['DH', 'Downhill']];
+// A racer's season as of a day, event by event: the list in use, and the next one with every result up to its cut-off.
+function seasonOf(k, dateKey){
+  if (!athlete(k)) return [];
+  return SEASON_EVENTS.map(([D, name]) => {
+    const ol = outlook(k, D, dateKey); if (!ol) return null;
+    const now = ol.pNow.pts, next = ol.pNext.pts;
+    if (now == null && next == null && !ol.after.length) return null;
+    return { D, name, now, next, n: ol.after.length };
+  }).filter(Boolean);
+}
+// The race a followed racer's card opens on: the one in view if they're in it, else their latest race here.
+function raceFor(k){
+  const all = races(), inView = all.find(r => r.id === S.day);
+  if (inView && rowOf(inView, k)) return inView;
+  return all.filter(r => rowOf(r, k)).sort((a, b) => dayKey(b).localeCompare(dayKey(a)) || String(b.id).localeCompare(String(a.id)))[0] || null;
+}
+function toggleFollow(k, on){
+  const want = on == null ? !isFav(k) : on;
+  S.follow = S.follow.filter(x => x !== k).concat(want ? [k] : []).slice(-12);
+  followNote = ''; render();   // redraws the stars, Your racers and the open card, and saves
+}
+async function shareRacer(k){
+  const rec = athlete(k), name = (rec && rec.name) || k.split('|')[0];
+  const url = location.origin + location.pathname + '?follow=' + encodeURIComponent(rec && rec.fiscode ? rec.fiscode : k);
+  try {
+    if (navigator.share) { await navigator.share({ title: 'Race Day Points', text: `Follow ${first(name)} on Race Day Points`, url }); return; }
+    await navigator.clipboard.writeText(url);
+    shareNote = { k, text: `Link copied. Anyone who opens it starts out following ${first(name)}.` };
+  } catch (e) { if (e && e.name === 'AbortError') return; shareNote = { k, text: url }; }
+  renderSheet();
+}
+function renderFollow(){
+  if (!S.follow.length) { $('favCard').hidden = true; return; }
+  $('favCard').hidden = false;
+  const t = todayKey(), all = races();
+  $('favRow').innerHTML = S.follow.map(k => {
+    const rec = athlete(k), rc = raceFor(k), row = rc && rowOf(rc, k);
+    const name = (row && row.name) || (rec && rec.name) || k.split('|')[0], club = (row && row.club) || (rec && rec.club) || '';
+    let today = '';
+    const todays = all.filter(r => dayKey(r) === t && rowOf(r, k));
+    if (todays.length) {
+      const r0 = todays.find(r => r.id === S.day) || todays[todays.length - 1], R0 = res(r0), x = rowOf(r0, k);
+      const st = x.result != null ? (x.projected ? `≈${P(x.result)} after run 1` : `${R0.live ? '≈' : ''}${P(x.result)}, ${ord(x.rank)}`)
+        : x.r1.s && !x.r1.wait ? x.r1.s : x.r2.s && !x.r2.wait ? `${x.r2.s} run 2` : 'to run';
+      today = `<span class="fv-today">Today, ${esc(RP.disc(r0.event).code)}: ${esc(st)}</span>`;
+    }
+    const ss = seasonOf(k, t);
+    const lines = ss.length ? ss.map(e => `<span class="fv-ev"><em>${e.D}</em>${e.now != null ? P(e.now) : 'none'} → <b>${e.next != null ? P(e.next) : 'none'}</b></span>`).join('')
+      : `<small>${rec ? 'No FIS results this season yet' : 'No FIS record yet'}</small>`;
+    const inner = `<span class="nm">${flagOf(club)}${esc(name)}</span>${club ? `<small>${esc(club)}</small>` : ''}${today}${lines}`;
+    return `<div class="fv" role="listitem">${rc ? `<button type="button" class="fv-open" data-fopen="${esc(k)}">${inner}</button>` : `<div class="fv-open">${inner}</div>`}`
+      + `<button type="button" class="fv-x" data-unfollow="${esc(k)}" aria-label="Stop following ${esc(name)}">×</button></div>`;
+  }).join('');
+  $('favNote').textContent = (followNote ? followNote + ' ' : '') + 'Now → next FIS list, estimated. Tap a racer for their card.';
+}
+
 function render(){
   if (!loaded) return;
   const gs = groups();
@@ -684,6 +774,7 @@ function render(){
   const allClubs = [...new Set(races().flatMap(r => r.racers.map(x => x.club)).filter(Boolean))]
     .sort((a, b) => (S.homes.includes(b) - S.homes.includes(a)) || a.localeCompare(b));
   renderClubs(allClubs.filter(c => c !== 'N/A'));
+  renderFollow();
 
   const sel = $('dayRow').querySelector('[aria-pressed="true"]'), nr = $('navRow');   // keep the chosen day in view
   if (sel) { const a = sel.getBoundingClientRect(), b = nr.getBoundingClientRect(); if (a.right > b.right || a.left < b.left) nr.scrollLeft += a.left - b.left - 8; }
@@ -934,7 +1025,7 @@ function rowDay(r, race, D, dk){
     ? `<b${E}>${P(r.result)}</b>${r.delta != null ? `<span class="chip${r.delta < 0 ? ' up' : ''}">${r.delta < 0 ? '−' + P(-r.delta) + ' better' : '+' + P(r.delta)}</span><small>list ${P(r.fp)}</small>` : (race.source === 'fis' ? '' : '<small>first FIS score</small>')}${nx}`
     : `<b class="na">-</b>${r.fp != null ? `<small>list ${P(r.fp)}</small>` : ''}${nx}`;
   return `<li class="row${home ? ' home' : ''}${has || oc ? '' : r.wait1 ? ' wait' : ' out'}${oc ? ' oc' : ''}${proj ? ' proj' : ''}" data-k="${esc(k)}" data-r="${esc(race.id)}" tabindex="0"><div class="rk">${rk}</div>
-    <div class="who"><b>${flagOf(r.club)}${esc(r.name)}</b><span>${tag(r)}</span><span>${line}</span></div>
+    <div class="who"><b>${favMark(k)}${flagOf(r.club)}${esc(r.name)}</b><span>${tag(r)}</span><span>${line}</span></div>
     <div class="pts">${pts}</div></li>`;
 }
 
@@ -985,7 +1076,7 @@ function renderSeries(g, grAll){
       const home = S.homes.includes(s.club), k = rkey(s);
       const days = labels.map((lab, i) => { const d = s.days[i]; return `<i>${esc(lab)}: ${!d ? 'not entered' : d.place ? (d.est ? '≈' : '') + ord(d.place) + ' · ' + d.cup : esc(d.status)}</i>`; }).join('');
       return `<li class="row${home ? ' home' : ''}" data-k="${esc(k)}" data-r="${esc(last.id)}" tabindex="0"><div class="rk"><b>${s.pos}</b><small>${esc(s.cls)}</small></div>
-        <div class="who"><b>${flagOf(s.club)}${esc(s.name)}</b><span>${esc(s.club)}</span><span class="days">${days}</span></div>
+        <div class="who"><b>${favMark(k)}${flagOf(s.club)}${esc(s.name)}</b><span>${esc(s.club)}</span><span class="days">${days}</span></div>
         <div class="pts"><b>${s.total}</b><small>cup points</small></div></li>`;
     }).join('') || '<li class="empty">No racers match.</li>';
     exportRows = list.map(s => { const o = { Place: s.pos, Racer: s.name, Club: s.club, Class: s.cls }; labels.forEach((lab, i) => { const d = s.days[i]; o[lab] = !d ? '' : d.place ? ord(d.place) + ' (' + d.cup + ')' : d.status; }); o['Cup points'] = s.total; return o; });
@@ -1004,7 +1095,7 @@ function renderSeries(g, grAll){
     const days = labels.map((lab, i) => { const d = s.days[i]; return `<i>${esc(lab)}: ${!d ? 'not entered' : d.result != null ? (d.est ? '≈' : '') + P(d.result) : esc(d.status)}</i>`; }).join('');
     const nx = ol && ol.pNext.pts != null ? `<small class="nx">next list ${ol.after.some(h => h.src === 'live') ? '≈' : ''}${P(ol.pNext.pts)}</small>` : '';
     return `<li class="row${home ? ' home' : ''}${s.best == null ? ' out' : ''}" data-k="${esc(s.k)}" data-r="${esc(s.last)}" tabindex="0"><div class="rk"><b>${s.pos}</b><small>${esc(s.cls)}</small></div>
-      <div class="who"><b>${flagOf(s.club)}${esc(s.name)}</b><span>${esc(s.club)}${s.fp != null ? ' · list ' + P(s.fp) : ''}</span><span class="days">${days}</span></div>
+      <div class="who"><b>${favMark(s.k)}${flagOf(s.club)}${esc(s.name)}</b><span>${esc(s.club)}${s.fp != null ? ' · list ' + P(s.fp) : ''}</span><span class="days">${days}</span></div>
       <div class="pts"><b${s.bestEst ? ' class="est"' : ''}>${s.best != null ? P(s.best) : '-'}</b><small>${s.best != null ? 'best score' : 'no finish'}</small>${nx}</div></li>`;
   }).join('') || '<li class="empty">No racers match.</li>';
   exportRows = list.map(s => { const o = { Place: s.pos, Racer: s.name, Club: s.club, Class: s.cls }; labels.forEach((lab, i) => { const d = s.days[i]; o[lab] = !d ? '' : d.result != null ? P(d.result) : d.status; }); o['Best score'] = P(s.best); o['List points'] = P(s.fp); return o; });
@@ -1128,8 +1219,18 @@ function renderSheet(){
       ${race.fis ? `<div class="links"><a class="btn" href="https://www.fis-ski.com/DB/general/results.html?sectorcode=AL&raceid=${encodeURIComponent(race.fis)}">FIS race results</a></div>` : ''}</section>`;
   }
 
-  $('panel').innerHTML = `<div class="sh-top"><div><h2 id="shName">${esc(r.name)}</h2><p>${flagOf(r.club)}${tag(r)}</p></div><button type="button" class="x" data-close="1">Close</button></div>
-    <p class="when">${esc(dt.label)} · ${esc(R.disc.name)} · ${esc(title(race.resort))}</p>${today}${list}`;
+  const fav = isFav(o.k), canShare = !inArtifact && !!(navigator.share || (navigator.clipboard && navigator.clipboard.writeText));
+  const acts = `<div class="sh-act"><button type="button" class="btn fol" data-follow="${esc(o.k)}" aria-pressed="${fav}">${fav ? '★ Following' : '☆ Follow'}</button>`
+    + `${canShare ? `<button type="button" class="btn" data-share="${esc(o.k)}">Share</button>` : ''}</div>`
+    + `<p class="note" role="status">${shareNote && shareNote.k === o.k ? esc(shareNote.text) : fav ? 'Shows at the top of the page, with a star on every list.' : ''}</p>`;
+  const ss = seasonOf(o.k, todayKey());
+  const season = ss.length > 1 || (ss.length === 1 && ss[0].D !== D)
+    ? `<section class="sc"><span class="k">Season so far</span><table><tr><th>Event</th><th class="n">Results</th><th class="n">Now</th><th class="n">Next</th></tr>`
+      + ss.map(e => `<tr${e.D === D ? ' class="cur"' : ''}><td>${esc(e.name)}</td><td class="n">${e.n}</td><td class="n">${e.now != null ? P(e.now) : 'none'}</td><td class="n">${e.next != null ? P(e.next) : 'none'}</td></tr>`).join('')
+      + `</table><p class="note">Now is the FIS list in use today. Next counts every result up to the next list's cut-off, including races still unofficial here.</p></section>`
+    : '';
+  $('panel').innerHTML = `<div class="sh-top"><div><h2 id="shName">${favMark(o.k)}${esc(r.name)}</h2><p>${flagOf(r.club)}${tag(r)}</p></div><button type="button" class="x" data-close="1">Close</button></div>
+    <p class="when">${esc(dt.label)} · ${esc(R.disc.name)} · ${esc(title(race.resort))}</p>${acts}${today}${list}${season}`;
   if ($('sheet').hidden) { lastFocus = document.activeElement; $('sheet').hidden = false; document.body.classList.add('lock'); $('panel').focus(); }
 }
 
@@ -1293,6 +1394,10 @@ document.addEventListener('click', e => {
     return;
   }
   const d = b.dataset;
+  if (d.fopen != null) { const rc = raceFor(d.fopen); if (rc) openCard(d.fopen, rc.id); return; }
+  if (d.unfollow != null) { toggleFollow(d.unfollow, false); return; }
+  if (d.follow != null) { shareNote = null; toggleFollow(d.follow); return; }
+  if (d.share != null) { shareRacer(d.share); return; }
   if (d.series != null) { S.series = d.series; S.day = ''; S.cls = ''; S.club = ''; }
   else if (d.add) { S.add = !S.add; render(); if (S.add) $('add').scrollIntoView({ behavior: 'smooth' }); return; }
   else if (d.gender != null) { S.gender = d.gender; S.day = S.day === 'series' ? 'series' : ''; S.cls = ''; }
@@ -1360,6 +1465,13 @@ function start(d){
   $('statsCard').open = !!S.statsOpen;   // stays the way this phone left it
   $('statsCard').addEventListener('toggle', () => { if (S.statsOpen !== $('statsCard').open) { S.statsOpen = $('statsCard').open; savePrefs(); } });
   if (!Array.isArray(S.homes)) S.homes = [];
+  if (!Array.isArray(S.follow)) S.follow = [];
+  // A shared link can add racers to follow: ?follow=6101342 (FIS codes). Read before ?club= tidies the address.
+  const followLink = !inArtifact && new URLSearchParams(location.search).get('follow');
+  if (followLink) {
+    pendingFollow = followLink.split(',').map(c => c.trim()).filter(Boolean).slice(0, 12);
+    try { window.history.replaceState(null, '', location.pathname + (new URLSearchParams(location.search).get('club') ? '?club=' + encodeURIComponent(new URLSearchParams(location.search).get('club')) : '') + location.hash); } catch (e) {}
+  }
   // A shared link can open with clubs picked: ?club=SNOWV,RHST
   const fromLink = !inArtifact && new URLSearchParams(location.search).get('club');
   if (fromLink) {
@@ -1381,6 +1493,12 @@ function start(d){
       seed.forEach(r => { r.srv = +r.srv || 0; r.updated = +r.updated || 0; });
       (a.athletes || []).forEach(x => { x.checked = x.checked || a.checked; seedAth[rkey(x)] = x; });
       listCheck = a.listCheck || null;
+      if (pendingFollow.length) {   // from a ?follow= link: FIS codes, matched to racer records
+        const byCode = new Map(Object.entries(seedAth).map(([k, x]) => [String(x.fiscode || ''), k]));
+        const keys = pendingFollow.map(c => byCode.get(c) || (seedAth[c] ? c : null)).filter(Boolean);
+        if (keys.length) { S.follow = [...new Set([...S.follow, ...keys])].slice(-12); followNote = keys.length === 1 ? 'Added from a shared link.' : `${keys.length} racers added from a shared link.`; }
+        pendingFollow = [];
+      }
       loaded = true; render(); renderChecks();
       Promise.race([loadFeeds(true), new Promise(r => setTimeout(r, 3000))]).then(reveal, reveal);   // show the page once live results are in, or after 3 s
     })

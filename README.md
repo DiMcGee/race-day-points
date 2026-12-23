@@ -13,6 +13,7 @@ Made by Mama McGee for racers, parents and anyone who's ever been asked "what di
 - During a race, racers still to run 2 get an estimated score (marked ≈) and the run 2 time they need to pull their list down.
 - Race stats for each race: how many beat their FIS points and by how much, how many didn't finish, and what one second behind the winner costs.
 - Pick your club to flag its racers. A link like `https://racedaypoints.ca/?club=SNOWV` opens with that club picked.
+- Follow a racer from their card. **Your racers** at the top shows each one's day and their season, event by event (the FIS list in use now, and the next one estimated), a star marks them on every list, and their card adds a season table across events. Share on the card gives a link like `https://racedaypoints.ca/?follow=6101342` (FIS code) that opens following them. Follows stay on that phone.
 
 ## Adding or updating a race
 
