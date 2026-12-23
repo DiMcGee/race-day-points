@@ -5,7 +5,7 @@
 AST|Alberta Ski Team|Alberta Alpine's provincial team|
 BANFF|Banff Alpine Racers|Banff, Alberta|
 LLSC|Lake Louise Ski Club|Lake Louise, Alberta|
-SNOWV|Snow Valley Ski Club|Edmonton, Alberta|
+SNOWV|Snow Valley Racing|Edmonton, Alberta|
 RHST|Rabbit Hill Ski Team|Edmonton, Alberta|
 UCAST|University of Calgary Alpine Ski Team (Dinos)|Calgary, Alberta|
 PANO|Panorama Ski Club|Panorama, BC (races in Alberta Alpine)|
