@@ -20,10 +20,10 @@ MWSC|Mount Washington Ski Club|Vancouver Island, BC|
 VST|Vancouver Ski Team (Cypress Ski Club)|Cypress and Grouse mountains, BC|
 SMITH|Smithers Ski & Snowboard Club|Smithers, BC|
 BLKDG|Black Dogs Ski Club|Lake Louise, Alberta (races in BC Alpine)|
-STOKE|Stoke Alpine Racing||
+STOKE|Stoke Alpine Racing|South Tyrol, Italy|
 APEX2|Apex2100 International Ski Academy|Tignes, France|
 OST|Ontario Ski Team|Alpine Ontario's provincial team|
-GEORG|Georgian Peaks Club|Ontario|
+GEORG|Georgian Peaks Club|near Thornbury, Ontario|
 QST|Quebec Ski Team|Ski Québec Alpin's provincial team|
 CASTD|Canadian Alpine Ski Team, development|Alpine Canada|
 MSU|Montana State University|Bozeman, Montana|MT
