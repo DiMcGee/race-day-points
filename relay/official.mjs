@@ -18,6 +18,8 @@ const RP = createRequire(import.meta.url)('../calc.js');
 const FIS = 'https://www.fis-ski.com/DB/general/results.html?sectorcode=AL&raceid=';
 const HEAD = { 'user-agent': 'Mozilla/5.0 (compatible; RaceDayPoints/1.0; +https://racedaypoints.ca)', 'accept-language': 'en' };
 const DAY = 86400000;
+// The date in Alberta, for the confirmed= and fisdiff= lines the page's "Checked against FIS" card reads.
+export const dayIn = (t = Date.now()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Edmonton' }).format(new Date(t));
 
 const clean = s => s.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#0?39;|&rsquo;|&apos;/g, "'")
   .replace(/\s+/g, ' ').trim();
@@ -55,7 +57,7 @@ export const isOfficial = html => /official results/i.test(html) && !/unofficial
 export const pointsValid = html => /Valid for FIS Pts:\s*YES/i.test(clean(html));
 export const codexOf = html => (/CODEX:\s*<?[^0-9<]*?(\d{3,5})/i.exec(html.replace(/<[^>]*>/g, ' ')) || [])[1] || '';
 
-// Compare FIS's finishers with ours. Returns { ok, checked, problems[] }.
+// Compare FIS's finishers with ours. Returns { ok, checked, exact, problems[] }.
 export function compare(race, rows, level) {
   const R = RP.compute(race, level);
   const ours = new Map(R.rows.filter(r => r.result != null && r.tt != null).map(r => [String(r.bib), r]));
@@ -68,8 +70,9 @@ export function compare(race, rows, level) {
     if (!f.cells.includes(pts) || !f.cells.includes(tt)) problems.push(`bib ${f.bib} ${o.name}: ours ${tt} / ${pts}, FIS row: ${f.cells.join(' ')}`);
     ours.delete(f.bib);
   }
+  const exact = fin.length - problems.length;   // FIS's finishers whose time and points are the same here (before any extras of ours)
   for (const o of ours.values()) problems.push(`bib ${o.bib} ${o.name}: we have a finish (${RP.fmtTime(o.tt)}), FIS doesn't`);
-  return { ok: fin.length > 0 && !problems.length, checked: fin.length, problems };
+  return { ok: fin.length > 0 && !problems.length, checked: fin.length, exact, problems };
 }
 
 // ---- Races added straight from FIS's official results (any timing system: Vola, FIS live, no live timing at all).
@@ -129,7 +132,7 @@ export function buildFromFis(html, fisId, clubs = new Map()) {
   if (penalty == null || !lines.length) throw new Error(`FIS race ${fisId}: no finishers read`);
   const nation = (/\(([A-Z]{3})\)/.exec(place) || [])[1] || '';
   return [`@race fis-${fisId}`, `name=${place.toUpperCase()}`, `event=${event}`, `gender=${gender}`, `resort=${place.toUpperCase()}`,
-    `region=${nation}`, `start=${start}`, 'status=official', `fis=${fisId}`, `codex=${codexOf(html)}`, `penalty=${penalty}`, 'source=fis', ...lines].join('\n') + '\n';
+    `region=${nation}`, `start=${start}`, 'status=official', `confirmed=${dayIn()}`, `fis=${fisId}`, `codex=${codexOf(html)}`, `penalty=${penalty}`, 'source=fis', ...lines].join('\n') + '\n';
 }
 
 export async function importListed(log, file = 'races.txt', list = 'fis.txt') {
@@ -168,12 +171,25 @@ export async function importListed(log, file = 'races.txt', list = 'fis.txt') {
   return changed;
 }
 
-function mark(text, id, fisId, codex) {
+export function mark(text, id, fisId, codex, day = dayIn()) {
   const start = text.indexOf(`@race ${id}\n`);
   if (start < 0) return text;
   const next = text.indexOf('\n@race ', start + 1), end = next < 0 ? text.length : next + 1;
-  let block = text.slice(start, end).replace(/^status=unofficial$/m, 'status=official').replace(/^(fis|codex)=.*\n/gm, '');
-  block = block.replace(/^status=official$/m, `status=official\nfis=${fisId}` + (codex ? `\ncodex=${codex}` : ''));
+  let block = text.slice(start, end).replace(/^status=unofficial$/m, 'status=official').replace(/^(fis|codex|confirmed|fisdiff)=.*\n/gm, '');
+  block = block.replace(/^status=official$/m, `status=official\nconfirmed=${day}\nfis=${fisId}` + (codex ? `\ncodex=${codex}` : ''));
+  return text.slice(0, start) + block + text.slice(end);
+}
+
+// FIS posted official results that don't all match: the race stays unofficial, and fisdiff= says since when and
+// how many of FIS's finishers do match ("2026-12-23 58/59"), so the page can show it. Unchanged counts keep the old line.
+export function noteDiff(text, id, day, exact, of) {
+  const start = text.indexOf(`@race ${id}\n`);
+  if (start < 0) return text;
+  const next = text.indexOf('\n@race ', start + 1), end = next < 0 ? text.length : next + 1;
+  let block = text.slice(start, end);
+  const had = (/^fisdiff=\S+ (\d+\/\d+)$/m.exec(block) || [])[1];
+  if (had === `${exact}/${of}`) return text;
+  block = block.replace(/^fisdiff=.*\n/m, '').replace(/^(status=.*)$/m, `$1\nfisdiff=${day} ${exact}/${of}`);
   return text.slice(0, start) + block + text.slice(end);
 }
 
@@ -210,17 +226,19 @@ export async function checkOfficial(log, file = 'races.txt', now = Date.now()) {
         const tries = RP.LEVELS.map(level => ({ level, ...compare(race, rows, level) }));
         const c = tries.find(t => t.ok) || tries.reduce((a, b) => (b.problems.length < a.problems.length ? b : a));
         if (c.ok) {
-          text = mark(text, race.id, id, codexOf(html)); changed = true; done = true; confirmed.push({ id: race.id, level: c.level.id });
+          text = mark(text, race.id, id, codexOf(html), dayIn(now)); changed = true; done = true; confirmed.push({ id: race.id, level: c.level.id });
           log(`official: ${race.id} matches FIS race ${id} for all ${c.checked} finishers (${c.level.id}), marked official`);
           break;
         }
         why = `${race.id} vs FIS race ${id}: ${c.problems.length} differences in ${c.checked} finishers, left unofficial for a person to check`;
         c.problems.slice(0, 15).forEach(p => log('  ' + p));
+        const t1 = noteDiff(text, race.id, dayIn(now), c.exact, c.checked);
+        if (t1 !== text) { text = t1; changed = true; }
       }
       if (!done) log('official: ' + why);
     } catch (e) { log(`official: ${race.id}: ${e.message}`); }
   }
-  if (changed) { writeFileSync(file, text); remember(text, confirmed); }
+  if (changed) { writeFileSync(file, text); if (confirmed.length) remember(text, confirmed); }
   return changed;
 }
 

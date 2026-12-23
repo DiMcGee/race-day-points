@@ -134,6 +134,38 @@ export function withoutSiteRaces(results, fin) {
   return results.filter(x => { const k = x[0] + '|' + x[1]; if ((used[k] || 0) < (fin[k] || 0)) { used[k] = (used[k] || 0) + 1; return false; } return true; });
 }
 
+// ---- the list check ------------------------------------------------------------------------------
+
+// Each racer's own scores at the site's races, as the site works them out ([date, event, points], finished runs only).
+export function siteScoresOf(races) {
+  const m = new Map();
+  for (const r of races) {
+    const D = RP.disc(r.event).code, day = RP.raceDate(r).key, level = RP.LEVELS.find(l => l.id === r.level) || RP.LEVELS[0];
+    let R; try { R = RP.compute(r, level); } catch (e) { continue; }
+    for (const row of R.rows) if (row.result != null && !row.projected) { const k = rkey(row); if (!m.has(k)) m.set(k, []); m.get(k).push([day, D, row.result]); }
+  }
+  return m;
+}
+
+// For every racer at every race on the site: do their FIS results up to the list in use that day (recOf gives
+// { raw, bl }) give exactly the list points they raced on? Returns { same, off[], racers, races }.
+export function listCheckOf(races, recOf) {
+  const out = { same: 0, off: [], racers: new Set(), races: new Set() };
+  const P = v => v == null ? 'none' : (v / 100).toFixed(2);
+  for (const r of races) {
+    const D = RP.disc(r.event).code, day = RP.raceDate(r).key, cur = RP.listValidOn(day);
+    if (!cur) continue;
+    for (const x of r.racers) {
+      const k = rkey(x), rec = recOf(k); if (!rec) continue;
+      const p = RP.project(D, (rec.bl || {})[D], rec.raw.filter(y => y[1] === D && y[0] <= cur.until).map(y => ({ pts: y[2] })));
+      if (p.pts === x.fp) out.same++;
+      else out.off.push(`${x.name} ${D} ${day}: raced on ${P(x.fp)}, FIS record gives ${P(p.pts)} (${p.how})`);
+      out.racers.add(k); out.races.add(r.id);
+    }
+  }
+  return out;
+}
+
 // ---- the answer key ------------------------------------------------------------------------------
 
 // Hand-checked racers: FIS must still give every result and base list number they hold. Newer results (from the
@@ -243,19 +275,13 @@ export async function update({ write = true, limit = Infinity, keyOnly = false, 
 
   // The check every scorecard shows: a racer's FIS results up to the list in use on race day must give the list
   // points they raced on. A few can differ (live timing had the wrong points, an injury exemption); many means
-  // the reading is off, so nothing is written.
-  const listCheck = { same: 0, off: [] };
-  for (const r of RP.parseSeed(read('races.txt'))) {
-    const D = RP.disc(r.event).code, day = RP.raceDate(r).key, cur = RP.listValidOn(day);
-    if (!cur) continue;
-    for (const x of r.racers) {
-      const f = fresh.get(rkey(x)); if (!f) continue;
-      const p = RP.project(D, (f.bl || {})[D], f.raw.filter(y => y[1] === D && y[0] <= cur.until).map(y => ({ pts: y[2] })));
-      const P = v => v == null ? 'none' : (v / 100).toFixed(2);
-      if (p.pts === x.fp) listCheck.same++;
-      else listCheck.off.push(`${x.name} ${D} ${day}: raced on ${P(x.fp)}, FIS record gives ${P(p.pts)} (${p.how})`);
-    }
-  }
+  // the reading is off, so nothing is written. Every racer with a record is checked, read today or not.
+  const seedRaces = RP.parseSeed(read('races.txt')), siteScores = siteScoresOf(seedRaces);
+  const listCheck = listCheckOf(seedRaces, k => {
+    const f = fresh.get(k); if (f) return { raw: f.raw, bl: f.bl };
+    const a = known.get(k); if (!a || !a.fis) return null;
+    return { raw: withoutSiteRaces(a.results || [], (site.get(k) || {}).fin || {}).concat(siteScores.get(k) || []), bl: a.bl };
+  });
   const checkedN = listCheck.same + listCheck.off.length;
   if (checkedN) {
     log(`list check: ${listCheck.same} of ${checkedN} racer-races give exactly the list points raced on`);
@@ -273,7 +299,8 @@ export async function update({ write = true, limit = Infinity, keyOnly = false, 
   }
   for (const [k, a] of out) if (!fresh.has(k) && site.has(k)) out.set(k, { ...a, results: withoutSiteRaces(a.results || [], site.get(k).fin) });   // a race added since
   const list = [...out.values()].sort((a, b) => a.name.localeCompare(b.name) || a.nat.localeCompare(b.nat));
-  const body = `{"checked":${JSON.stringify(today)},"season":${season},"note":${JSON.stringify(NOTE)},"athletes":[\n${list.map(a => JSON.stringify(a)).join(',\n')}\n]}\n`;
+  const lc = { date: today, checked: checkedN, same: listCheck.same, racers: listCheck.racers.size, races: listCheck.races.size };   // for the page's "Checked against FIS" card
+  const body = `{"checked":${JSON.stringify(today)},"season":${season},"listCheck":${JSON.stringify(lc)},"note":${JSON.stringify(NOTE)},"athletes":[\n${list.map(a => JSON.stringify(a)).join(',\n')}\n]}\n`;
 
   // The page must be able to use every record.
   const bad = [];

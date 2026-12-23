@@ -10,6 +10,7 @@ resort=PANORAMA MOUNTAIN RESORT
 region=CAN - BC
 start=12/19/2026 10:15 AM
 status=official
+confirmed=2026-12-20
 fis=134831
 88|GRAVELLE, Beth|CAN|BANFF|U18|40406|DNS|DNS
 4|MARTIN, Estelle|CAN|CASTD|SR|3812|DNF|DNS
@@ -130,6 +131,7 @@ resort=PANORAMA MOUNTAIN RESORT
 region=CAN - BC
 start=12/19/2026 11:30 AM
 status=official
+confirmed=2026-12-20
 fis=135291
 90|PYSTYNEN, Lukas|CAN|NATC|U18|14306|DNS|DNS
 95|Bougard Duncan, Diego|USA|MARS|U18|15460|DNS|DNS
@@ -280,6 +282,7 @@ resort=PANORAMA MOUNTAIN RESORT
 region=CAN - BC
 start=12/20/2026 10:15 AM
 status=official
+confirmed=2026-12-20
 fis=135289
 18|DEDA, Elena|CAN|BCST|U18|5897|DNS|DNS
 2|PELKEY, Rebecca|CAN|CASTD|U21|4436|DNF|DNS
@@ -399,6 +402,7 @@ resort=PANORAMA MOUNTAIN RESORT
 region=CAN - BC
 start=12/20/2026 11:30 AM
 status=official
+confirmed=2026-12-20
 fis=135290
 87|MCFARLANE, Jagger|CAN|FERNI|U18|14242|DNS|DNS
 35|EXLEY, Tal|CAN|UCAST|U21|6214|1:04.57|DNS
@@ -547,6 +551,7 @@ resort=PANORAMA MOUNTAIN RESORT
 region=CAN - BC
 start=12/21/2026 10:45 AM
 status=official
+confirmed=2026-12-21
 fis=135295
 codex=5704
 23|DEDA, Elena|CAN|BCST|U18|6157|DNS|DNS
@@ -665,6 +670,7 @@ resort=PANORAMA MOUNTAIN RESORT
 region=CAN - BC
 start=12/21/2026 11:45 AM
 status=official
+confirmed=2026-12-21
 fis=135297
 codex=0736
 22|EXLEY, Tal|CAN|UCAST|U21|5354|DNS|DNS

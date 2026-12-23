@@ -314,6 +314,38 @@ tr.sum td{font-weight:600;border-bottom:0}
 <p class="note">Base list points show a * on the racer's FIS page.</p>
 </div>
 </details>
+
+<details class="card" id="checks" hidden>
+<style>
+#checks>summary{background:var(--tint);border-radius:13px}
+#checks[open]>summary{border-radius:13px 13px 0 0;border-bottom:1px solid var(--line);margin-bottom:12px}
+#checks>summary::after{border-color:var(--blue)}
+#checksTease{font-weight:400;font-size:15px;color:var(--mute)}
+#checks .more{flex:none}
+#checks .more::before{content:"How we know"}
+#checks[open] .more::before{content:"Less"}
+.ck-row{display:flex;gap:10px;margin:0 -16px;padding:2px 16px 12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 16px;-webkit-overflow-scrolling:touch}
+.ck{flex:0 0 auto;width:min(64%,230px);scroll-snap-align:start;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.ck b{display:block;font:700 30px/1.05 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.ck span{display:block;margin-top:4px;font-size:14px;line-height:1.35;color:var(--mute)}
+.ck strong{display:block;margin-top:6px;font-size:14px;font-weight:600;color:var(--ink)}
+@media (min-width:760px){.ck-row{display:grid;grid-template-columns:repeat(4,1fr);margin:0;padding:2px 0 12px;overflow:visible}.ck{width:auto}}
+#checks ol{margin:6px 0 0;padding-left:22px}
+#checks li{margin:8px 0}
+.ck-races{margin:4px 0 0;padding:0;list-style:none}
+.ck-races li{display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;align-items:baseline;margin:0;padding:9px 0;border-top:1px solid var(--line)}
+.ck-races li:first-child{border-top:0}
+.ck-races .d{font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap}
+.ck-races .m{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap;text-align:right}
+.ck-races .m.diff{color:var(--red)}.ck-races .m.wait{font-weight:400;color:var(--mute)}
+.ck-races a{grid-column:2/-1;font-size:14px}
+#checks dl{margin:6px 0 0}
+#checks dt{margin-top:12px;font-weight:600}
+#checks dd{margin:2px 0 0}
+</style>
+<summary><span class="st-head"><span>Built on the numbers. Checked against FIS.</span><span id="checksTease"></span></span><span class="more" aria-hidden="true"></span></summary>
+<div class="in" id="checksBody"></div>
+</details>
 </main>
 
 <footer class="foot">
@@ -339,7 +371,7 @@ tr.sum td{font-weight:600;border-bottom:0}
 <p>Built for FIS races in Alberta and BC... and everyone who comes to them, wherever home is. Racing somewhere else? Any race on live timing can be added at the bottom of the page.</p>
 </div>
 <p>Times and list points come from live-timing.com until FIS posts the official results. Each racer's other results this season and their base list points come from their FIS profile, and every scorecard shows when it was last checked. The penalty follows the FIS Alpine Points Rules 2026/27, and every race checked so far has matched FIS's official results to the hundredth. Next-list numbers are estimates until FIS publishes the list.</p>
-<p>During a race, scores marked ≈ are estimates. Racers still to run 2 are scored as if run 2 matches run 1, then at the run-2 pace once three racers have finished both runs. The penalty and the leader's time can still change until the last racer is down.</p>
+<p>During a race, scores marked ≈ are estimates. Racers still to run 2 are scored at the run 2 pace so far, or as if run 2 matches run 1 until the first racer has both runs in. The penalty and the leader's time can still change until the last racer is down.</p>
 <p id="dbNote"></p>
 <p class="fresh">Races come in by themselves from FIS's calendar: every FIS race in Alberta and BC, live when it's on live timing and official once FIS confirms it. <button type="button" class="linkish" data-add="1">Add another race from live timing</button></p>
 <p class="fresh">Want your area's races here, spotted something off, or have an idea? <a class="linkish" href="https://tally.so/r/o9ORye" target="_blank" rel="noopener">Tell Mama McGee</a>.</p>
@@ -406,7 +438,7 @@ const inArtifact = !!(window.claude && window.claude.use);
 const S = { series:'', gender:'', day:'', q:'', cls:'', club:'', smode:'fis', sdisc:'', scale:'wc', custom:'', byClass:false, levels:{}, homes:[], clubOpen:false, statsOpen:false, add:false, url:'', raw:'', open:null };
 const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const feedUrl = id => `https://www.live-timing.com/includes/aj_race.php?r=${encodeURIComponent(id)}&&m=1&u=0`;
-let seed = [], added = [], seedAth = {}, dbAth = {}, db = null, loaded = false, exportRows = [], lastFocus = null;
+let seed = [], added = [], seedAth = {}, dbAth = {}, db = null, loaded = false, exportRows = [], lastFocus = null, listCheck = null;
 const cache = new Map();
 let nowExpiry = 0;   // when the live list's "last 3 down" should clear (renderDay)
 const DOWN_FOR = 3 * 60000;
@@ -734,9 +766,69 @@ function renderStats(R){
     + `<p class="note">${live ? 'Mid-race, ≈ counts racers on pace after run 1. ' : ''}Beat their FIS points counts every starter with FIS points (first-timers have none to beat). Didn't finish includes DSQ and racers who skipped run 2.</p>`;
 }
 
+// "Built on the numbers. Checked against FIS.": what's been checked, how, and what's still an estimate.
+// Race scores: races.txt says which races FIS confirmed (status=official, confirmed=day: every finisher's time and
+// FIS points matched, relay/official.mjs) and which FIS posted but don't all match yet (fisdiff=day exact/of).
+// List points: athletes.json's listCheck, from the daily racer update (relay/athletes.mjs).
+function renderChecks(){
+  const card = $('checks');
+  const lv = r => RP.LEVELS.find(l => l.id === r.level) || RP.LEVELS[0];
+  const label = r => `${r.gender === 'Men' ? "Men's" : "Women's"} ${String(r.event || '').toLowerCase()}, ${place(r.resort || r.name || '')}`;
+  const fisLink = r => r.fis ? `<a href="https://www.fis-ski.com/DB/general/results.html?sectorcode=AL&raceid=${encodeURIComponent(r.fis)}" target="_blank" rel="noopener">FIS's official results</a>` : '';
+  let scores = 0, exact = 0, confirmed = 0, last = '';
+  const rows = [];
+  for (const r of seed) {
+    if (r.placeholder) continue;
+    const day = RP.raceDate(r).key;
+    if (r.status === 'official') {
+      let n = 0; try { n = RP.compute(r, lv(r)).rows.filter(x => x.result != null).length; } catch (e) {}
+      if (!n) continue;
+      scores += n; exact += n; confirmed++;
+      if ((r.confirmed || '') > last) last = r.confirmed;
+      rows.push({ day, html: `<li><span class="d">${esc(short(day))}</span><span>${esc(label(r))}</span><span class="m">${n} of ${n}</span>${fisLink(r)}</li>` });
+    } else if (r.fisdiff) {
+      const m = /^(\S+) (\d+)\/(\d+)$/.exec(r.fisdiff); if (!m) continue;
+      scores += +m[3]; exact += +m[2];
+      if (m[1] > last) last = m[1];
+      rows.push({ day, html: `<li><span class="d">${esc(short(day))}</span><span>${esc(label(r))}</span><span class="m diff">${m[2]} of ${m[3]}</span><span class="note" style="grid-column:2/-1">FIS's results differ for ${+m[3] - +m[2]}. Stays unofficial while a person checks.</span></li>` });
+    } else {
+      let R = null; try { R = res(r); } catch (e) {}
+      if (!R || R.live || !R.rows.some(x => x.result != null)) continue;
+      rows.push({ day, html: `<li><span class="d">${esc(short(day))}</span><span>${esc(label(r))}</span><span class="m wait">Waiting for FIS</span></li>` });
+    }
+  }
+  const lc = listCheck && listCheck.checked ? listCheck : null;
+  if (!scores && !lc) { card.hidden = true; return; }
+  card.hidden = false;
+  const pct = (a, b) => { const p = a * 100 / b; return (p === 100 ? '100' : p >= 99.95 ? '99.9' : p.toFixed(1)) + '%'; };
+  const all = scores + (lc ? lc.checked : 0), allExact = exact + (lc ? lc.same : 0);
+  const newest = [lc && lc.date, last].filter(Boolean).sort().pop();
+  $('checksTease').textContent = [scores ? `${exact} of ${scores} race scores` : '', lc ? `${lc.same} of ${lc.checked} list points` : ''].filter(Boolean).join(' · ') + (allExact === all ? ' exact' : ' match FIS');
+  rows.sort((a, b) => b.day.localeCompare(a.day));
+  const shown = rows.slice(0, 10), more = rows.length - shown.length;
+  $('checksBody').innerHTML =
+    `<div class="ck-row" role="list">`
+    + (scores ? `<div class="ck" role="listitem"><b>${scores}</b><span>race scores checked against FIS's official results, from ${confirmed + rows.filter(x => /diff/.test(x.html)).length} races</span><strong>${exact} exact</strong></div>` : '')
+    + (lc ? `<div class="ck" role="listitem"><b>${lc.checked}</b><span>list points rebuilt from FIS records, ${lc.racers} racers at ${lc.races} races</span><strong>${lc.same} exact</strong></div>` : '')
+    + `<div class="ck" role="listitem"><b>${pct(allExact, all)}</b><span>of ${all} numbers checked come out the same as FIS's, to the hundredth</span><strong>${all - allExact ? (all - allExact) + ' differ' : 'None differ'}</strong></div>`
+    + (newest ? `<div class="ck" role="listitem"><b>${esc(short(newest))}</b><span>last checked${lc ? `: list points ${esc(short(lc.date))}` : ''}${last ? `${lc ? ', ' : ': '}race scores ${esc(short(last))}` : ''}</span><strong>Checks run by themselves</strong></div>` : '')
+    + `</div>`
+    + `<h3>How we checked</h3><ol>`
+    + `<li><b>Race scores.</b> When FIS posts a race's official results, the bot lines up every finisher's total time and FIS points with the ones here. A race only turns Official when every finisher matches to the hundredth. If anything differs, it stays Unofficial and shows up below for a person to check.</li>`
+    + `<li><b>List points.</b> Every racer starts a race with FIS list points. For each racer at each race here, their list is rebuilt from their FIS record (base list plus results, FIS's best-3 rules) and has to come out exactly the same. It's the same maths behind every next-list estimate.</li>`
+    + (exact ? `<li><b>Every change.</b> Before any change to the maths goes live, all ${exact} confirmed scores are worked out again. If one moves by a hundredth, the change doesn't publish.</li>` : '')
+    + `</ol>`
+    + (shown.length ? `<h3>Race by race</h3><ul class="ck-races">${shown.map(x => x.html).join('')}</ul>${more > 0 ? `<p class="note">…and ${more} earlier race${more === 1 ? '' : 's'}.</p>` : ''}` : '')
+    + `<h3>Estimates and official results</h3><dl>`
+    + `<dt>≈ during a race</dt><dd>Run 1 is in and run 2 is still to come. Racers still to run are scored at the run 2 pace so far, or as if run 2 matches run 1 until the first racer has both runs in. Places and scores move until the last racer is down.</dd>`
+    + `<dt>Unofficial</dt><dd>The race is done, scored from live timing. It can still change if the jury corrects a time, a racer is disqualified late, or live timing misses a run. On Dec 21, live timing had one racer's run 2 as DNS while FIS's official results had her 8th. It was corrected from FIS's results before the race turned Official.</dd>`
+    + `<dt>Official</dt><dd>FIS has posted the results with valid points, and every finisher here matches them.</dd>`
+    + `<dt>Next list ≈</dt><dd>Worked out the way FIS builds lists, from each racer's FIS record plus this week's scores, unofficial ones included. FIS publishes the real list every week.</dd></dl>`;
+}
+
 function renderDay(g, race){
   const R = res(race), lv = levelFor(race), w = R.ranked ? R.rows[0] : null, live = R.live;
-  // Run 2 estimates use the run 2 pace so far once 3 racers have both runs in (calc.js); say which, live.
+  // Run 2 estimates use the run 2 pace so far from the first racer with both runs in (calc.js); say which, live.
   const paced = live && R.paceFrom >= 1, pct = Math.round(Math.abs(R.pace - 1) * 1000) / 10;
   const paceWord = pct ? `${pct}% ${R.pace >= 1 ? 'slower' : 'faster'} than their run 1` : 'the same as their run 1';
   const dk = RP.raceDate(race).key, nextL = RP.listForResult(dk);
@@ -1288,7 +1380,8 @@ function start(d){
       seed = RP.parseSeed(t);
       seed.forEach(r => { r.srv = +r.srv || 0; r.updated = +r.updated || 0; });
       (a.athletes || []).forEach(x => { x.checked = x.checked || a.checked; seedAth[rkey(x)] = x; });
-      loaded = true; render();
+      listCheck = a.listCheck || null;
+      loaded = true; render(); renderChecks();
       Promise.race([loadFeeds(true), new Promise(r => setTimeout(r, 3000))]).then(reveal, reveal);   // show the page once live results are in, or after 3 s
     })
     .catch(() => { $('title').textContent = 'Results could not load'; $('meta').textContent = 'Reload the page to try again.'; reveal(); });
