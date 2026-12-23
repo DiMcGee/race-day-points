@@ -290,6 +290,9 @@ export async function update({ write = true, limit = Infinity, keyOnly = false, 
     if (listCheck.off.length / checkedN > 0.1) { log('too many differ: changing nothing'); return { ok: false, listCheck }; }
   }
 
+  // Each Canadian racer's provincial association, from Alpine Canada's entry files (ptso.txt), by FIS code.
+  const ptso = new Map(String(read('ptso.txt') || '').split(/\r?\n/).filter(l => /^\d+\|/.test(l)).map(l => l.split('|')).map(c => [c[0], c[1].trim()]));
+  const withPtso = a => { const p = ptso.get(String(a.fiscode || '')); return p ? { ...a, ptso: p } : a; };
   // Build the file: fresh reads, and earlier records kept for everyone not read today.
   const out = new Map(known);
   for (const [k, f] of fresh) {
@@ -298,7 +301,7 @@ export async function update({ write = true, limit = Infinity, keyOnly = false, 
       bl: f.bl || a.bl || {}, results: withoutSiteRaces(f.raw, (site.get(k) || {}).fin || {}), checked: today });
   }
   for (const [k, a] of out) if (!fresh.has(k) && site.has(k)) out.set(k, { ...a, results: withoutSiteRaces(a.results || [], site.get(k).fin) });   // a race added since
-  const list = [...out.values()].sort((a, b) => a.name.localeCompare(b.name) || a.nat.localeCompare(b.nat));
+  const list = [...out.values()].map(withPtso).sort((a, b) => a.name.localeCompare(b.name) || a.nat.localeCompare(b.nat));
   const lc = { date: today, checked: checkedN, same: listCheck.same, racers: listCheck.racers.size, races: listCheck.races.size };   // for the page's "Checked against FIS" card
   const body = `{"checked":${JSON.stringify(today)},"season":${season},"listCheck":${JSON.stringify(lc)},"note":${JSON.stringify(NOTE)},"athletes":[\n${list.map(a => JSON.stringify(a)).join(',\n')}\n]}\n`;
 

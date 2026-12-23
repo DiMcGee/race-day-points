@@ -14,6 +14,7 @@ Made by Mama McGee for racers, parents and anyone who's ever been asked "what di
 - Race stats for each race: how many beat their FIS points and by how much, how many didn't finish, and what one second behind the winner costs.
 - Pick your club to flag its racers. A link like `https://racedaypoints.ca/?club=SNOWV` opens with that club picked.
 - Follow a racer from their card. **Your racers** at the top shows each one's day and their season, event by event (the FIS list in use now, and the next one estimated), a star marks them on every list, and their card adds a season table across events. Share on the card gives a link like `https://racedaypoints.ca/?follow=6101342` (FIS code) that opens following them. Follows stay on that phone.
+- Each racer's line starts with their nation's flag, then their club and, for Canadians, their province: the provincial association in Alpine Canada's race entry files (`ptso.txt`, matched by FIS code; AASA Alberta, BCA BC, AOA Ontario, SQA Quebec). To add racers, paste a new entry file's rows into `ptso.txt` (FIS code|PTSO|club); the racer update carries them into `athletes.json`. US and other racers show the flag and club only.
 
 ## Adding or updating a race
 

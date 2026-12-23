@@ -179,6 +179,7 @@ div.fv-open{cursor:default}
 .fv-ev em{display:inline-block;min-width:30px;font-style:normal;font-weight:600;color:var(--mute)}
 .fv-x{position:absolute;top:2px;right:2px;width:40px;height:40px;border:0;border-radius:10px;background:none;color:var(--mute);font-size:22px;line-height:1;cursor:pointer}
 .fav{margin-right:4px;font-style:normal;color:#d99a00}
+.nat,.who .nat{display:inline;margin-right:5px;font-style:normal}
 #shName .fav{font-size:.8em}
 .sh-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .btn.fol[aria-pressed="true"]{border-color:var(--blue);background:var(--tint);color:var(--blue)}
@@ -473,7 +474,26 @@ const DOWN_FOR = 3 * 60000;
 const rkey = r => String(r.name || '').toUpperCase().replace(/\s+/g, ' ').trim() + '|' + (r.nat || '');
 const slug = k => k.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const flagOf = c => { const i = S.homes.indexOf(c); return i < 0 ? '' : `<i class="flag${i % 2 ? ' f1' : ''}" title="${esc(c)}"></i>`; };
-const tag = r => [r.club, r.cls, r.bib ? 'bib ' + r.bib : ''].filter(Boolean).map(esc).join(' · ');
+// A racer's nation as a flag (FIS's three-letter codes, mostly the Olympic ones, to the two-letter codes flags are drawn from).
+// Phones and Macs draw the flag; Windows shows the two letters.
+const ISO2 = { AND:'AD', ARG:'AR', AUS:'AU', AUT:'AT', BEL:'BE', BIH:'BA', BRA:'BR', BUL:'BG', CAN:'CA', CHI:'CL', CHN:'CN', CRO:'HR', CYP:'CY',
+  CZE:'CZ', DEN:'DK', ESP:'ES', EST:'EE', FIN:'FI', FRA:'FR', GBR:'GB', GEO:'GE', GER:'DE', GRE:'GR', HKG:'HK', HUN:'HU', IND:'IN', IRI:'IR',
+  IRL:'IE', ISL:'IS', ISR:'IL', ITA:'IT', JPN:'JP', KAZ:'KZ', KOR:'KR', LAT:'LV', LIB:'LB', LIE:'LI', LTU:'LT', LUX:'LU', MAR:'MA', MEX:'MX',
+  MKD:'MK', MLT:'MT', MNE:'ME', MON:'MC', NED:'NL', NOR:'NO', NZL:'NZ', PHI:'PH', POL:'PL', POR:'PT', PUR:'PR', ROU:'RO', RSA:'ZA', SLO:'SI',
+  SMR:'SM', SRB:'RS', SUI:'CH', SVK:'SK', SWE:'SE', THA:'TH', TPE:'TW', TUR:'TR', UKR:'UA', USA:'US', UZB:'UZ' };
+let regionName = null; try { regionName = new Intl.DisplayNames(['en'], { type: 'region' }); } catch (e) {}
+const natFlag = nat => {
+  const c = ISO2[String(nat || '').toUpperCase()]; if (!c) return '';
+  const name = (regionName && regionName.of(c)) || nat;
+  return `<span class="nat" role="img" aria-label="${esc(name)}" title="${esc(name)}">${String.fromCodePoint(...[...c].map(ch => 0x1F1E6 + ch.charCodeAt(0) - 65))}</span>`;
+};
+const natOf = k => String(k || '').split('|')[1] || '';
+// The racer's province, from their provincial association in Alpine Canada's entry files (ptso.txt, via athletes.json).
+// Panorama's club races under Alberta Alpine, so its racers show AB: it's the association, not where the hill is.
+const PROV = { AASA: 'AB', BCA: 'BC', AOA: 'ON', SQA: 'QC' };
+const provOf = k => { const a = athlete(k); return (a && PROV[a.ptso]) || ''; };
+const clubPlace = (club, k) => [club, provOf(k)].filter(Boolean).join(', ');
+const tag = r => natFlag(r.nat) + [clubPlace(r.club, rkey(r)), r.cls, r.bib ? 'bib ' + r.bib : ''].filter(Boolean).map(esc).join(' · ');
 const clubOk = c => !S.club || (S.club === '__mine' ? S.homes.includes(c) : c === S.club);
 
 function loadPrefs(){ try { return JSON.parse(localStorage.getItem(PREF)) || {}; } catch (e) { return {}; } }
@@ -743,7 +763,7 @@ function renderFollow(){
     const ss = seasonOf(k, t);
     const lines = ss.length ? ss.map(e => `<span class="fv-ev"><em>${e.D}</em>${e.now != null ? P(e.now) : 'none'} → <b>${e.next != null ? P(e.next) : 'none'}</b></span>`).join('')
       : `<small>${rec ? 'No FIS results this season yet' : 'No FIS record yet'}</small>`;
-    const inner = `<span class="nm">${flagOf(club)}${esc(name)}</span>${club ? `<small>${esc(club)}</small>` : ''}${today}${lines}`;
+    const inner = `<span class="nm">${flagOf(club)}${esc(name)}</span><small>${natFlag(natOf(k))}${esc(clubPlace(club, k))}</small>${today}${lines}`;
     return `<div class="fv" role="listitem">${rc ? `<button type="button" class="fv-open" data-fopen="${esc(k)}">${inner}</button>` : `<div class="fv-open">${inner}</div>`}`
       + `<button type="button" class="fv-x" data-unfollow="${esc(k)}" aria-label="Stop following ${esc(name)}">×</button></div>`;
   }).join('');
@@ -1076,7 +1096,7 @@ function renderSeries(g, grAll){
       const home = S.homes.includes(s.club), k = rkey(s);
       const days = labels.map((lab, i) => { const d = s.days[i]; return `<i>${esc(lab)}: ${!d ? 'not entered' : d.place ? (d.est ? '≈' : '') + ord(d.place) + ' · ' + d.cup : esc(d.status)}</i>`; }).join('');
       return `<li class="row${home ? ' home' : ''}" data-k="${esc(k)}" data-r="${esc(last.id)}" tabindex="0"><div class="rk"><b>${s.pos}</b><small>${esc(s.cls)}</small></div>
-        <div class="who"><b>${favMark(k)}${flagOf(s.club)}${esc(s.name)}</b><span>${esc(s.club)}</span><span class="days">${days}</span></div>
+        <div class="who"><b>${favMark(k)}${flagOf(s.club)}${esc(s.name)}</b><span>${natFlag(natOf(k))}${esc(clubPlace(s.club, k))}</span><span class="days">${days}</span></div>
         <div class="pts"><b>${s.total}</b><small>cup points</small></div></li>`;
     }).join('') || '<li class="empty">No racers match.</li>';
     exportRows = list.map(s => { const o = { Place: s.pos, Racer: s.name, Club: s.club, Class: s.cls }; labels.forEach((lab, i) => { const d = s.days[i]; o[lab] = !d ? '' : d.place ? ord(d.place) + ' (' + d.cup + ')' : d.status; }); o['Cup points'] = s.total; return o; });
@@ -1095,7 +1115,7 @@ function renderSeries(g, grAll){
     const days = labels.map((lab, i) => { const d = s.days[i]; return `<i>${esc(lab)}: ${!d ? 'not entered' : d.result != null ? (d.est ? '≈' : '') + P(d.result) : esc(d.status)}</i>`; }).join('');
     const nx = ol && ol.pNext.pts != null ? `<small class="nx">next list ${ol.after.some(h => h.src === 'live') ? '≈' : ''}${P(ol.pNext.pts)}</small>` : '';
     return `<li class="row${home ? ' home' : ''}${s.best == null ? ' out' : ''}" data-k="${esc(s.k)}" data-r="${esc(s.last)}" tabindex="0"><div class="rk"><b>${s.pos}</b><small>${esc(s.cls)}</small></div>
-      <div class="who"><b>${favMark(s.k)}${flagOf(s.club)}${esc(s.name)}</b><span>${esc(s.club)}${s.fp != null ? ' · list ' + P(s.fp) : ''}</span><span class="days">${days}</span></div>
+      <div class="who"><b>${favMark(s.k)}${flagOf(s.club)}${esc(s.name)}</b><span>${natFlag(natOf(s.k))}${esc(clubPlace(s.club, s.k))}${s.fp != null ? ' · list ' + P(s.fp) : ''}</span><span class="days">${days}</span></div>
       <div class="pts"><b${s.bestEst ? ' class="est"' : ''}>${s.best != null ? P(s.best) : '-'}</b><small>${s.best != null ? 'best score' : 'no finish'}</small>${nx}</div></li>`;
   }).join('') || '<li class="empty">No racers match.</li>';
   exportRows = list.map(s => { const o = { Place: s.pos, Racer: s.name, Club: s.club, Class: s.cls }; labels.forEach((lab, i) => { const d = s.days[i]; o[lab] = !d ? '' : d.result != null ? P(d.result) : d.status; }); o['Best score'] = P(s.best); o['List points'] = P(s.fp); return o; });
