@@ -134,6 +134,60 @@ export function withoutSiteRaces(results, fin) {
   return results.filter(x => { const k = x[0] + '|' + x[1]; if ((used[k] || 0) < (fin[k] || 0)) { used[k] = (used[k] || 0) + 1; return false; } return true; });
 }
 
+// ---- Alpine Canada's entry files ---------------------------------------------------------------------
+// alpinepoints.ca lists the month's events (api.alpinepoints.ca/events/), and each FIS event has an entry file:
+// every Canadian racer's FIS code, club and provincial association (PTSO). New racers go into ptso.txt, which
+// the page uses for the province after a racer's club.
+const AP_EVENTS = 'https://api.alpinepoints.ca/events/';
+const AP_ENTRY = id => `https://alpinepoints.ca/raceRegistration/files/entry/${encodeURIComponent(id)}/?viewOnline=yes`;
+
+// The entry file's table (id="racerList"): [{ fis, ptso, club, nat, team }], columns found by their headings.
+export function entryRows(html) {
+  const table = (/<table[^>]*id="racerList"[\s\S]*?<\/table>/i.exec(String(html)) || [])[0] || '';
+  const cells = tr => [...tr.matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(m => m[1].replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&#0?39;/g, "'").trim());
+  const rows = [...table.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)].map(m => cells(m[1]));
+  const head = (rows.shift() || []).map(h => h.toLowerCase()), at = n => head.indexOf(n.toLowerCase());
+  const iF = at('FISCard'), iP = at('PTSO'), iC = at('Club'), iN = at('Nation'), iT = at('Entry Team/Club');
+  if (iF < 0 || iP < 0) return [];
+  return rows.filter(r => /^\d+$/.test(r[iF] || '')).map(r => ({ fis: r[iF], ptso: String(r[iP] || '').toUpperCase(), club: r[iC] || '', nat: r[iN] || '', team: r[iT] || '' }));
+}
+
+// Add or update racers in ptso.txt's text (FIS code|PTSO|club). Returns { text, changed, added }.
+export function mergePtso(text, rows, note) {
+  const lines = String(text || '').replace(/\n+$/, '').split('\n'), at = new Map();
+  lines.forEach((l, i) => { const m = /^(\d+)\|/.exec(l); if (m) at.set(m[1], i); });
+  let changed = false, added = 0;
+  for (const r of rows) {
+    if (!r.ptso || !/^\d+$/.test(r.fis)) continue;
+    const line = `${r.fis}|${r.ptso}|${r.club}`;
+    if (at.has(r.fis)) { if (lines[at.get(r.fis)] !== line) { lines[at.get(r.fis)] = line; changed = true; } }
+    else { if (!added && note) lines.push(`# ${note}`); lines.push(line); at.set(r.fis, lines.length - 1); changed = true; added++; }
+  }
+  return { text: lines.join('\n') + '\n', changed, added };
+}
+
+// This month's and next month's FIS events on alpinepoints.ca: read each entry file into ptso.txt.
+export async function readEntries(log = console.log, today = todayKey()) {
+  const evs = new Map(), d = new Date(today + 'T12:00:00Z'), n = new Date(d); n.setUTCMonth(n.getUTCMonth() + 1, 1);
+  for (const u of [AP_EVENTS, `${AP_EVENTS}?M=${n.getUTCMonth() + 1}&Y=${n.getUTCFullYear()}`]) {
+    try { for (const e of Object.values(JSON.parse(await page(u)))) if (e && e.EvID) evs.set(e.EvID, e); }
+    catch (e) { log(`entry files: couldn't read Alpine Canada's events (${e.message})`); }
+  }
+  const want = [...evs.values()].filter(e => /\bFIS\b|nor ?am/i.test(`${e.Title} ${e.eventTypes}`));
+  let text = read('ptso.txt') || '', changed = false, entries = 0;
+  for (const e of want) {
+    try {
+      const rows = entryRows(await page(AP_ENTRY(e.EvID)));
+      entries += rows.length;
+      const m = mergePtso(text, rows, `${String(e.Title).trim()}, ${e.StDT} (alpinepoints.ca entry file ${e.EvID})`);
+      if (m.changed) { text = m.text; changed = true; log(`entry files: ${String(e.Title).trim()} (${e.StDT}): ${rows.length} racers, ${m.added} new`); }
+    } catch (err) { log(`entry files: ${e.EvID} ${e.Title}: ${err.message}`); }
+  }
+  if (changed) writeFileSync('ptso.txt', text);
+  log(`entry files: ${want.length} FIS events on alpinepoints.ca this month and next, ${entries} entries read${changed ? ', ptso.txt updated' : ', nothing new'}`);
+  return changed;
+}
+
 // ---- the list check ------------------------------------------------------------------------------
 
 // Each racer's own scores at the site's races, as the site works them out ([date, event, points], finished runs only).
@@ -291,6 +345,7 @@ export async function update({ write = true, limit = Infinity, keyOnly = false, 
   }
 
   // Each Canadian racer's provincial association, from Alpine Canada's entry files (ptso.txt), by FIS code.
+  if (write && !keyOnly) { try { await readEntries(log, today); } catch (e) { log('entry files: ' + e.message); } }
   const ptso = new Map(String(read('ptso.txt') || '').split(/\r?\n/).filter(l => /^\d+\|/.test(l)).map(l => l.split('|')).map(c => [c[0], c[1].trim()]));
   const withPtso = a => { const p = ptso.get(String(a.fiscode || '')); return p ? { ...a, ptso: p } : a; };
   // Build the file: fresh reads, and earlier records kept for everyone not read today.
@@ -340,6 +395,7 @@ async function probe(args) {
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const [mode, arg] = process.argv.slice(2);
   if (mode === 'probe') await probe(process.argv.slice(3));
+  else if (mode === 'entries') await readEntries();   // Alpine Canada's entry files into ptso.txt, on their own
   else if (mode === 'check') { const r = await update({ write: false, keyOnly: true }); process.exit(r.ok ? 0 : 1); }
   else if (mode === 'preview') {
     const r = await update({ write: false, limit: arg ? +arg : Infinity });
@@ -351,5 +407,5 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
     }
     process.exit(r.ok ? 0 : 1);
   } else if (!mode || mode === 'full') { const r = await update(); process.exit(r.ok ? 0 : 1); }
-  else { console.log('modes: full (default), preview [n], check, probe <ids|urls>'); process.exit(1); }
+  else { console.log('modes: full (default), preview [n], check, entries, probe <ids|urls>'); process.exit(1); }
 }

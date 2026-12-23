@@ -180,6 +180,8 @@ div.fv-open{cursor:default}
 .fv-x{position:absolute;top:2px;right:2px;width:40px;height:40px;border:0;border-radius:10px;background:none;color:var(--mute);font-size:22px;line-height:1;cursor:pointer}
 .fav{margin-right:4px;font-style:normal;color:#d99a00}
 .nat,.who .nat{display:inline;margin-right:5px;font-style:normal}
+.clubline{margin:4px 0 0;font-size:15px;line-height:1.35}
+.clubline span{display:block;font-size:14px;color:var(--mute)}
 #shName .fav{font-size:.8em}
 .sh-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .btn.fol[aria-pressed="true"]{border-color:var(--blue);background:var(--tint);color:var(--blue)}
@@ -491,8 +493,15 @@ const natOf = k => String(k || '').split('|')[1] || '';
 // The racer's province, from their provincial association in Alpine Canada's entry files (ptso.txt, via athletes.json).
 // Panorama's club races under Alberta Alpine, so its racers show AB: it's the association, not where the hill is.
 const PROV = { AASA: 'AB', BCA: 'BC', AOA: 'ON', SQA: 'QC' };
-const provOf = k => { const a = athlete(k); return (a && PROV[a.ptso]) || ''; };
-const clubPlace = (club, k) => [club, provOf(k)].filter(Boolean).join(', ');
+const ASSOC = { AASA: 'Alberta Alpine', BCA: 'BC Alpine', AOA: 'Alpine Ontario', SQA: 'Ski Québec Alpin', ACA: 'Alpine Canada' };
+// Full club names, where each club is, and the state of US clubs (club-names.txt). US racers show their club's state.
+let clubNames = new Map();
+const clubInfo = c => clubNames.get(String(c || '').toUpperCase()) || null;
+const provOf = (k, club) => {
+  const a = athlete(k); if (a && PROV[a.ptso]) return PROV[a.ptso];
+  const ci = natOf(k) === 'USA' && clubInfo(club); return (ci && ci.state) || '';
+};
+const clubPlace = (club, k) => [club, provOf(k, club)].filter(Boolean).join(', ');
 const tag = r => natFlag(r.nat) + [clubPlace(r.club, rkey(r)), r.cls, r.bib ? 'bib ' + r.bib : ''].filter(Boolean).map(esc).join(' · ');
 const clubOk = c => !S.club || (S.club === '__mine' ? S.homes.includes(c) : c === S.club);
 
@@ -1249,7 +1258,9 @@ function renderSheet(){
       + ss.map(e => `<tr${e.D === D ? ' class="cur"' : ''}><td>${esc(e.name)}</td><td class="n">${e.n}</td><td class="n">${e.now != null ? P(e.now) : 'none'}</td><td class="n">${e.next != null ? P(e.next) : 'none'}</td></tr>`).join('')
       + `</table><p class="note">Now is the FIS list in use today. Next counts every result up to the next list's cut-off, including races still unofficial here.</p></section>`
     : '';
-  $('panel').innerHTML = `<div class="sh-top"><div><h2 id="shName">${favMark(o.k)}${esc(r.name)}</h2><p>${flagOf(r.club)}${tag(r)}</p></div><button type="button" class="x" data-close="1">Close</button></div>
+  const ci = clubInfo(r.club), rec0 = athlete(o.k), assoc = rec0 && ASSOC[rec0.ptso];
+  const clubLine = ci || assoc ? `<p class="clubline">${ci ? esc(ci.name) + (ci.where ? `, ${esc(ci.where)}` : '') : esc(r.club || '')}${assoc ? `<span>Races for ${esc(assoc)}</span>` : ''}</p>` : '';
+  $('panel').innerHTML = `<div class="sh-top"><div><h2 id="shName">${favMark(o.k)}${esc(r.name)}</h2><p>${flagOf(r.club)}${tag(r)}</p>${clubLine}</div><button type="button" class="x" data-close="1">Close</button></div>
     <p class="when">${esc(dt.label)} · ${esc(R.disc.name)} · ${esc(title(race.resort))}</p>${acts}${today}${list}${season}`;
   if ($('sheet').hidden) { lastFocus = document.activeElement; $('sheet').hidden = false; document.body.classList.add('lock'); $('panel').focus(); }
 }
@@ -1507,8 +1518,10 @@ function start(d){
   const reveal = () => document.body.classList.remove('booting');
   setTimeout(reveal, 6000);   // never stays hidden
   const get = (u, as) => fetch(u).then(r => { if (!r.ok) throw new Error(r.status); return as === 'json' ? r.json() : r.text(); });
-  Promise.all([get('races.txt'), get('athletes.json', 'json').catch(() => ({ athletes: [] }))])
-    .then(([t, a]) => {
+  Promise.all([get('races.txt'), get('athletes.json', 'json').catch(() => ({ athletes: [] })), get('club-names.txt').catch(() => '')])
+    .then(([t, a, cn]) => {
+      clubNames = new Map(String(cn).split(/\r?\n/).filter(l => l && l[0] !== '#' && l.includes('|')).map(l => l.split('|'))
+        .map(([code, name, where, state]) => [code.trim().toUpperCase(), { name: (name || '').trim(), where: (where || '').trim(), state: (state || '').trim() }]));
       seed = RP.parseSeed(t);
       seed.forEach(r => { r.srv = +r.srv || 0; r.updated = +r.updated || 0; });
       (a.athletes || []).forEach(x => { x.checked = x.checked || a.checked; seedAth[rkey(x)] = x; });

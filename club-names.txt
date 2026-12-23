@@ -1,0 +1,37 @@
+# Clubs as live timing writes them, with their full names and where they are, for the racer cards.
+# CODE|Full name|Where|State (US clubs only: shown after the club for racers from the US)
+# Only clubs that are checked go here: a club that isn't listed shows its code alone. Canadian racers' provinces
+# come from their provincial association in Alpine Canada's entry files (ptso.txt), not from this list.
+AST|Alberta Ski Team|Alberta Alpine's provincial team|
+BANFF|Banff Alpine Racers|Banff, Alberta|
+LLSC|Lake Louise Ski Club|Lake Louise, Alberta|
+SNOWV|Snow Valley Ski Club|Edmonton, Alberta|
+RHST|Rabbit Hill Ski Team|Edmonton, Alberta|
+UCAST|University of Calgary Alpine Ski Team (Dinos)|Calgary, Alberta|
+PANO|Panorama Ski Club|Panorama, BC (races in Alberta Alpine)|
+BCST|BC Ski Team|BC Alpine's provincial team|
+WMSC|Whistler Mountain Ski Club|Whistler, BC|
+OZT|Okanagan Zone Ski Team|Okanagan, BC|
+FERNI|Fernie Alpine Ski Team|Fernie, BC|
+WVSC|Windermere Valley Ski Club|Invermere, BC|
+SPAC|Sun Peaks Alpine Club|Sun Peaks, BC|
+RMR|Red Mountain Racers|Rossland, BC|
+MWSC|Mount Washington Ski Club|Vancouver Island, BC|
+VST|VST, North Shore mountains|Grouse, Cypress and Seymour, BC|
+SMITH|Smithers|Smithers, BC|
+BLKDG|Black Dogs|BC|
+STOKE|Stoke Alpine Racing||
+APEX2|Apex2100||
+OST|Ontario Ski Team|Alpine Ontario's provincial team|
+GEORG|Georgian Peaks Club|Ontario|
+QST|Quebec Ski Team|Ski Québec Alpin's provincial team|
+CASTD|Canadian Alpine Ski Team, development|Alpine Canada|
+MSU|Montana State University|Bozeman, Montana|MT
+UAA|University of Alaska Anchorage|Anchorage, Alaska|AK
+UNH|University of New Hampshire|Durham, New Hampshire|NH
+SMC|Saint Michael's College|Colchester, Vermont|VT
+GMVS|Green Mountain Valley School|Waitsfield, Vermont|VT
+PCSS|Park City Ski & Snowboard|Park City, Utah|UT
+FVSEF|Flathead Valley Ski Education Foundation|Whitefish, Montana|MT
+SARS|Schweitzer Alpine Racing School|Sandpoint, Idaho|ID
+MRST|Mt. Rose Ski Team|Mt. Rose, Nevada|NV

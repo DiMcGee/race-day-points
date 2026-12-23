@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'full, preview [n], check, or probe <ids|urls>'
+        description: 'full, preview [n], check, entries, or probe <ids|urls>'
         required: false
         default: 'full'
 
@@ -38,10 +38,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           node relay/athletes.mjs $MODE
-          if [ "${MODE:-full}" = "full" ] && ! git diff --quiet athletes.json; then
+          if { [ "${MODE:-full}" = "full" ] || [ "$MODE" = "entries" ]; } && ! git diff --quiet athletes.json ptso.txt; then
             git config user.name "race-day-points-bot"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add athletes.json
+            git add athletes.json ptso.txt
             git commit -q -m "Racer profiles from FIS"
             for i in 1 2 3; do
               git pull -q --rebase --autostash -X theirs origin main && git push -q origin HEAD:main && break
