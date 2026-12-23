@@ -484,9 +484,12 @@ const ISO2 = { AND:'AD', ARG:'AR', AUS:'AU', AUT:'AT', BEL:'BE', BIH:'BA', BRA:'
   MKD:'MK', MLT:'MT', MNE:'ME', MON:'MC', NED:'NL', NOR:'NO', NZL:'NZ', PHI:'PH', POL:'PL', POR:'PT', PUR:'PR', ROU:'RO', RSA:'ZA', SLO:'SI',
   SMR:'SM', SRB:'RS', SUI:'CH', SVK:'SK', SWE:'SE', THA:'TH', TPE:'TW', TUR:'TR', UKR:'UA', USA:'US', UZB:'UZ' };
 let regionName = null; try { regionName = new Intl.DisplayNames(['en'], { type: 'region' }); } catch (e) {}
+// The nation written out (racer cards spell it out for everyone, since flags alone are hard to read). FIS names where they differ.
+const NAT_NAMES = { HKG: 'Hong Kong', TPE: 'Chinese Taipei', KOR: 'South Korea', USA: 'United States' };
+const natName = nat => { const n = String(nat || '').toUpperCase(), c = ISO2[n]; return NAT_NAMES[n] || (c && regionName && regionName.of(c)) || n; };
 const natFlag = nat => {
   const c = ISO2[String(nat || '').toUpperCase()]; if (!c) return '';
-  const name = (regionName && regionName.of(c)) || nat;
+  const name = natName(nat);
   return `<span class="nat" role="img" aria-label="${esc(name)}" title="${esc(name)}">${String.fromCodePoint(...[...c].map(ch => 0x1F1E6 + ch.charCodeAt(0) - 65))}</span>`;
 };
 const natOf = k => String(k || '').split('|')[1] || '';
@@ -494,7 +497,8 @@ const natOf = k => String(k || '').split('|')[1] || '';
 // Panorama's club races under Alberta Alpine, so its racers show AB: it's the association, not where the hill is.
 const PROV = { AASA: 'AB', BCA: 'BC', AOA: 'ON', SQA: 'QC' };
 const ASSOC = { AASA: 'Alberta Alpine', BCA: 'BC Alpine', AOA: 'Alpine Ontario', SQA: 'Ski Québec Alpin', ACA: 'Alpine Canada' };
-// Full club names, where each club is, and the state of US clubs (club-names.txt). US racers show their club's state.
+// Full club names, where each club is, and the province or state each club races in (club-names.txt). Racers with no
+// Canadian provincial association on file, such as racers from other countries, show their club's province or state.
 let clubNames = new Map();
 const parseClubNames = text => new Map(String(text || '').split(/\r?\n/).filter(l => l && l[0] !== '#' && l.includes('|')).map(l => l.split('|'))
   .map(([code, name, where, state]) => [code.trim().toUpperCase(), { name: (name || '').trim(), where: (where || '').trim(), state: (state || '').trim() }]));
@@ -523,14 +527,15 @@ async function refreshData(){
 }
 const clubInfo = c => clubNames.get(String(c || '').toUpperCase()) || null;
 const homeClubOf = k => { const a = athlete(k); return (a && a.fiscode != null && homeClubs.get(String(a.fiscode))) || ''; };
-// A US racer's state: from the club they race for, or else from their own club when that is in home-clubs.txt.
+// After the club: the racer's provincial association, or else the province or state of the club they race for, or else
+// that of their own club when it is in home-clubs.txt. Where a racer is from is their nation, written out on their card.
 const provOf = (k, club) => {
   const a = athlete(k); if (a && PROV[a.ptso]) return PROV[a.ptso];
-  if (natOf(k) !== 'USA') return '';
   const ci = clubInfo(club), hi = clubInfo(homeClubOf(k)); return (ci && ci.state) || (hi && hi.state) || '';
 };
 const clubPlace = (club, k) => [club, provOf(k, club)].filter(Boolean).join(', ');
 const tag = r => natFlag(r.nat) + [clubPlace(r.club, rkey(r)), r.cls, r.bib ? 'bib ' + r.bib : ''].filter(Boolean).map(esc).join(' · ');
+const cardTag = r => natFlag(r.nat) + [r.nat ? natName(r.nat) : '', clubPlace(r.club, rkey(r)), r.cls, r.bib ? 'bib ' + r.bib : ''].filter(Boolean).map(esc).join(' · ');
 const clubOk = c => !S.club || (S.club === '__mine' ? S.homes.includes(c) : c === S.club);
 
 function loadPrefs(){ try { return JSON.parse(localStorage.getItem(PREF)) || {}; } catch (e) { return {}; } }
@@ -1290,7 +1295,7 @@ function renderSheet(){
   const hc = homeClubOf(o.k), hi = hc && hc !== String(r.club || '').toUpperCase() ? clubInfo(hc) : null;
   const subs = [assoc ? `Races for ${esc(assoc)}` : '', hi ? `Home club: ${esc(hi.name)}${hi.where ? ', ' + esc(hi.where) : ''}` : ''].filter(Boolean);
   const clubLine = ci || subs.length ? `<p class="clubline">${ci ? esc(ci.name) + (ci.where ? `, ${esc(ci.where)}` : '') : esc(r.club || '')}${subs.map(s => `<span>${s}</span>`).join('')}</p>` : '';
-  $('panel').innerHTML = `<div class="sh-top"><div><h2 id="shName">${favMark(o.k)}${esc(r.name)}</h2><p>${flagOf(r.club)}${tag(r)}</p>${clubLine}</div><button type="button" class="x" data-close="1">Close</button></div>
+  $('panel').innerHTML = `<div class="sh-top"><div><h2 id="shName">${favMark(o.k)}${esc(r.name)}</h2><p>${flagOf(r.club)}${cardTag(r)}</p>${clubLine}</div><button type="button" class="x" data-close="1">Close</button></div>
     <p class="when">${esc(dt.label)} · ${esc(R.disc.name)} · ${esc(title(race.resort))}</p>${acts}${today}${list}${season}`;
   if ($('sheet').hidden) { lastFocus = document.activeElement; $('sheet').hidden = false; document.body.classList.add('lock'); $('panel').focus(); }
 }
