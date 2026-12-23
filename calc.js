@@ -236,6 +236,21 @@
       r.clsRank = list.length && list[list.length - 1].est === r.est ? list[list.length - 1].clsRank : list.length + 1;
       list.push(r);
     });
+    // Places in each run by that run's time (ties share a place), overall and in class, and places gained or
+    // lost from run 1 to now. Only racers with both runs in get a move: estimates don't.
+    function placeBy(list, key, field) {
+      var have = list.filter(function (r) { return r[key].t != null; }).sort(function (a, b) { return a[key].t - b[key].t; });
+      have.forEach(function (r, i) { r[field] = i && r[key].t === have[i - 1][key].t ? have[i - 1][field] : i + 1; });
+    }
+    var twoRuns = race.runs !== 1, clsAll = {};
+    rows.forEach(function (r) { (clsAll[r.cls] = clsAll[r.cls] || []).push(r); });
+    placeBy(rows, 'r1', 'r1Rank');
+    if (twoRuns) placeBy(rows, 'r2', 'r2Rank');
+    Object.keys(clsAll).forEach(function (c) { placeBy(clsAll[c], 'r1', 'r1ClsRank'); if (twoRuns) placeBy(clsAll[c], 'r2', 'r2ClsRank'); });
+    rows.forEach(function (r) {
+      r.move = twoRuns && r.total != null && r.r1Rank ? r.r1Rank - r.rank : null;
+      r.clsMove = twoRuns && r.total != null && r.r1ClsRank ? r.r1ClsRank - r.clsRank : null;
+    });
 
     function pts(r) { return r.fp == null ? maxH : Math.min(r.fp, maxH); }
     var Alist = fin.filter(function (r) { return r.rank <= 10; })
@@ -294,6 +309,38 @@
       starters: R.starters,
       out: R.rows.filter(function (r) { return r.started && !r.wait1 && !r.wait2 && r.total == null; }).length,   // DNF, DSQ or no run 2
       perSecond: R.To ? Math.round(R.F * 10000 / R.To) : null
+    };
+  }
+
+  // The race told in a few numbers (the Race stats card): the margin at the top and how close the field is,
+  // how the podium was built run by run, how the field ended up, the fastest run each way and the biggest mover.
+  // Mid-race the margin and gaps include estimates (≈); the podium waits for the race to end.
+  function raceStory(R) {
+    var rows = R.rows, two = R.race.runs !== 1;
+    var ranked = rows.filter(function (r) { return r.est != null; }).sort(function (a, b) { return a.rank - b.rank || a.est - b.est; });
+    var lead = ranked[0] || null, next = ranked[1] || null;
+    function fastest(key) {
+      var have = rows.filter(function (r) { return r[key].t != null; }).sort(function (a, b) { return a[key].t - b[key].t || (+a.bib - +b.bib); });
+      return have.length ? { r: have[0], t: have[0][key].t, by: have.length > 1 ? have[1][key].t - have[0][key].t : null } : null;
+    }
+    function n(f) { return rows.filter(f).length; }
+    var movers = rows.filter(function (r) { return r.move > 0; }).sort(function (a, b) { return b.move - a.move || a.rank - b.rank; });
+    return {
+      lead: lead, margin: lead && next ? next.est - lead.est : null,
+      est: !!(lead && (lead.projected || (next && next.projected))),
+      ranked: ranked,
+      podium: !R.live && two ? ranked.filter(function (r) { return r.total != null; }).slice(0, 3) : [],
+      fast1: fastest('r1'), fast2: two ? fastest('r2') : null,
+      mover: movers[0] || null, two: two,
+      field: {
+        finished: n(function (r) { return r.total != null; }),
+        out1: n(function (r) { return r.started && !r.wait1 && r.r1.t == null; }),
+        out2: n(function (r) { return r.r1.t != null && !r.wait2 && r.r2.t == null && r.r2.s !== 'DNS'; }),
+        dns2: n(function (r) { return r.r1.t != null && !r.wait2 && r.r2.t == null && r.r2.s === 'DNS'; }),
+        dns1: n(function (r) { return !r.started; }),
+        toCome: n(function (r) { return r.wait1 || r.wait2; }),
+        total: rows.length
+      }
     };
   }
 
@@ -422,7 +469,7 @@
 
   var api = {
     LEVELS: LEVELS, WC_SCALE: WC_SCALE, disc: disc, parseTime: parseTime, fmtTime: fmtTime, fmtPts: fmtPts,
-    parseSeed: parseSeed, parseLiveTiming: parseLiveTiming, liveState: liveState, raceDate: raceDate, compute: compute, raceStats: raceStats, standings: standings, run2Need: run2Need,
+    parseSeed: parseSeed, parseLiveTiming: parseLiveTiming, liveState: liveState, raceDate: raceDate, compute: compute, raceStats: raceStats, raceStory: raceStory, standings: standings, run2Need: run2Need,
     dayT: dayT, listForResult: listForResult, listValidOn: listValidOn, seasonStart: seasonStart, parsePts: parsePts, project: project
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

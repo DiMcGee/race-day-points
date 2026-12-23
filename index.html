@@ -212,6 +212,40 @@ div.fv-open{cursor:default}
 .bar{grid-column:1/-1;height:7px;margin-top:6px;border-radius:4px;background:var(--line);overflow:hidden}
 .bar i{display:block;height:100%;border-radius:4px;background:var(--mute)}
 .bar i.up{background:var(--blue)}
+.story-won{display:flex;align-items:baseline;gap:10px;padding-top:2px}
+.story-won span{font-size:15px;color:var(--mute)}
+.story-won b{font:700 30px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.toplist{list-style:none;margin:8px 0 2px;padding:0;display:grid;gap:3px}
+.toplist li{font-weight:600;font-size:15px}
+.toplist li>b{display:inline-block;width:18px;color:var(--mute)}
+.toplist li>span{color:var(--mute);font-weight:500;margin-left:6px;font-variant-numeric:tabular-nums}
+.gs{display:block;width:100%;height:auto;margin:6px 0 0}
+.gs .ax{stroke:var(--line);stroke-width:3;stroke-linecap:round}
+.gs .tl{stroke:var(--line);stroke-width:1.5}
+.gs .tk{fill:var(--mute);font:500 11px/1 system-ui,sans-serif}
+.gs .d{fill:var(--mute);fill-opacity:.45;stroke:var(--card);stroke-width:1}
+.gs .d.p{fill:var(--blue);fill-opacity:1}
+.gs .d.y{fill:var(--red);fill-opacity:1}
+.gs .d.e{fill-opacity:.12;stroke:var(--mute)}
+.sh{margin:18px 0 4px;font:700 14px/1.2 "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.pod{display:block;width:100%;height:auto}
+.pod .ln{fill:none;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.pod .c{fill:var(--card);stroke-width:2.5}
+.pod .n{fill:var(--ink);font:700 12px/1 system-ui,sans-serif;text-anchor:middle;dominant-baseline:central}
+.pod .h{fill:var(--mute);font:600 12px/1 system-ui,sans-serif;text-anchor:middle}
+.pod .nm{fill:var(--ink);font:700 13px/1 system-ui,sans-serif;dominant-baseline:central}
+.pod .p1{stroke:var(--blue)}.pod .p2{stroke:var(--ink);stroke-opacity:.55}.pod .p3{stroke:var(--mute);stroke-opacity:.6}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;margin-top:8px}
+.fact{padding:10px 0;border-top:1px solid var(--line)}
+.fact>span{display:block;font-size:13px;color:var(--mute)}
+.fact>b{display:block;font:700 26px/1.1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.fact small{display:block;font-size:14px;font-weight:600}
+.fact .by{font-weight:500;color:var(--mute)}
+.field{grid-column:1/-1;display:flex;gap:2px;height:10px;border-radius:5px;overflow:hidden;margin:8px 0 6px}
+.field i{display:block;height:100%;min-width:3px}
+.flegend{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px}
+.flegend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.f-fin{background:var(--blue)}.f-o1{background:var(--red)}.f-o2{background:#f08d92}.f-d2{background:var(--mute);opacity:.55}.f-d1{background:var(--mute)}.f-tc{background:var(--soft)}
 </style>
 <summary><span class="st-head"><span>Race stats</span><span id="statsTease"></span></span><span class="more" aria-hidden="true"></span></summary>
 <div class="in" id="statsBody"></div>
@@ -264,6 +298,8 @@ div.fv-open{cursor:default}
 <select id="club" aria-label="Club"></select>
 </div>
 <div class="scroll" id="clsRow" aria-label="Show"></div>
+<div class="seg2" id="viewSeg" role="group" aria-label="Results by" hidden><button type="button" data-view="total">Total</button><button type="button" data-view="r1">Run 1</button><button type="button" data-view="r2">Run 2</button></div>
+<p class="note" id="viewNote" style="margin:0" hidden>One run's times and places. Points and scores come from the total.</p>
 <p class="count" id="count"></p>
 <div class="key" id="listKey" hidden></div>
 </section>
@@ -275,6 +311,8 @@ div.fv-open{cursor:default}
 .row.home{background:var(--home);border-radius:10px}
 .rk b{display:block;font:700 30px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
 .rk small{display:block;font-size:13px;color:var(--mute);margin-top:3px}
+.rk .mv{display:block;font:700 14px/1.2 "Barlow Condensed",sans-serif;font-style:normal;letter-spacing:.02em;margin-top:2px;white-space:nowrap}
+.rk .mv.up{color:var(--blue)}.rk .mv.dn{color:var(--red)}
 .row.out .rk b,.row.wait .rk b{font-size:19px;color:var(--mute)}
 .row.proj{background-image:linear-gradient(90deg,var(--red) 3px,transparent 3px)}
 .nowhead{list-style:none;padding:16px 8px 4px;font:700 14px/1.2 "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
@@ -465,7 +503,7 @@ const an = D => /^(SL|SG|AC)$/.test(D) ? 'an' : 'a';
 const short = key => { const t = RP.dayT(key); if (!isFinite(t)) return key || ''; const d = new Date(t); return MONS[d.getUTCMonth()] + ' ' + d.getUTCDate(); };
 const PREF = 'rdp.prefs.v1', LOCAL = 'rdp.races.v1', LOCALA = 'rdp.athletes.v1';
 const inArtifact = !!(window.claude && window.claude.use);
-const S = { series:'', gender:'', day:'', q:'', cls:'', club:'', smode:'fis', sdisc:'', scale:'wc', custom:'', byClass:false, levels:{}, homes:[], follow:[], clubOpen:false, statsOpen:false, add:false, url:'', raw:'', open:null };
+const S = { series:'', gender:'', day:'', q:'', cls:'', club:'', smode:'fis', sdisc:'', scale:'wc', custom:'', byClass:false, levels:{}, homes:[], follow:[], clubOpen:false, statsOpen:false, add:false, url:'', raw:'', open:null, view:'total' };
 const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const feedUrl = id => `https://www.live-timing.com/includes/aj_race.php?r=${encodeURIComponent(id)}&&m=1&u=0`;
 let seed = [], added = [], seedAth = {}, dbAth = {}, db = null, loaded = false, exportRows = [], lastFocus = null, listCheck = null;
@@ -539,7 +577,7 @@ const cardTag = r => natFlag(r.nat) + [r.nat ? natName(r.nat) : '', clubPlace(r.
 const clubOk = c => !S.club || (S.club === '__mine' ? S.homes.includes(c) : c === S.club);
 
 function loadPrefs(){ try { return JSON.parse(localStorage.getItem(PREF)) || {}; } catch (e) { return {}; } }
-function savePrefs(){ try { const { q, add, url, raw, open, clubOpen, ...p } = S; localStorage.setItem(PREF, JSON.stringify(p)); } catch (e) {} }
+function savePrefs(){ try { const { q, add, url, raw, open, clubOpen, view, ...p } = S; localStorage.setItem(PREF, JSON.stringify(p)); } catch (e) {} }
 function loadList(key){ try { return JSON.parse(localStorage.getItem(key)) || []; } catch (e) { return []; } }
 function saveList(key, doc, idField){ try { const l = loadList(key).filter(d => d[idField] !== doc[idField]); if (!doc.gone) l.push(doc); localStorage.setItem(key, JSON.stringify(l)); } catch (e) {} }
 
@@ -907,16 +945,72 @@ function liveStrip(race, R){
 
 // Race stats: how many beat their FIS points, how many didn't finish, and what one second costs.
 function renderStats(R){
-  const st = RP.raceStats(R), live = R.live, pct = (a, b) => b ? Math.round(a * 100 / b) : 0;
+  const st = RP.raceStats(R), story = RP.raceStory(R), live = R.live, pct = (a, b) => b ? Math.round(a * 100 / b) : 0;
   const beatP = pct(st.beat, st.pointed), outP = pct(st.out, st.starters), bar = (p, c) => `<div class="bar" aria-hidden="true"><i${c ? ' class="' + c + '"' : ''} style="width:${p}%"></i></div>`;
   $('statsTease').textContent = (st.pointed ? beatP + '% beat their points · ' : '') + outP + "% didn't finish" + (live ? ' so far' : '');
-  $('statsBody').innerHTML = (st.pointed
+  $('statsBody').innerHTML = storyHtml(R, story) + (st.pointed
       ? `<div class="st"><span>Beat their FIS points<span class="meta">${st.beat} of ${st.pointed}</span></span><b>${st.estimated ? '≈' : ''}${beatP}%</b>${bar(beatP, 'up')}</div>`
         + (st.beat ? `<div class="st"><span>By a median of</span><b>${st.estimated ? '≈' : ''}${P(st.median)}</b><small>Half beat their points by more, half by less</small></div>` : '')
       : '')
-    + `<div class="st"><span>Didn't finish<span class="meta">${st.out} of ${st.starters}</span></span><b>${outP}%</b>${bar(outP)}</div>`
+    + fieldHtml(story)
     + (st.perSecond ? `<div class="st"><span>Each second behind the winner</span><b>${live ? '≈' : ''}${P(st.perSecond)}</b><small>points added to a racer's score. A tenth is worth ${P(Math.round(st.perSecond / 10))}.</small></div>` : '')
-    + `<p class="note">${live ? 'Mid-race, ≈ counts racers on pace after run 1. ' : ''}Beat their FIS points counts every starter with FIS points (first-timers have none to beat). Didn't finish includes DSQ and racers who skipped run 2.</p>`;
+    + `<p class="note">${live ? 'Mid-race, ≈ counts racers on pace after run 1. ' : ''}Beat their FIS points counts every starter with FIS points (first-timers have none to beat). Places gained or lost compare each racer's run 1 place with their final place.</p>`;
+}
+
+// The race story, at the top of Race stats: the margin and how close the field is, the podium run by run,
+// the fastest run each way and the biggest mover. Your racers (followed, or in your clubs) are red on the strip.
+const surname = r => String(r.name || '').split(',')[0].trim().toUpperCase();
+function storyHtml(R, s){
+  const live = R.live, mine = r => isFav(rkey(r)) || S.homes.includes(r.club);
+  let h = '';
+  if (s.lead && s.margin != null) {
+    const podList = s.ranked.slice(0, 3).map(r => `<li><b>${r.rank}</b>${natFlag(r.nat)}${esc(surname(r))}<span>${r.projected ? '≈' : ''}${r.rank === 1 ? esc(T(r.est)) : '+' + esc(T(r.behind))}</span></li>`).join('');
+    const shown = s.ranked.filter((r, i) => i < 30 || mine(r));
+    const maxB = Math.max(1, ...shown.map(r => r.behind));
+    const step = maxB <= 300 ? 50 : maxB <= 800 ? 100 : maxB <= 2000 ? 200 : maxB <= 5000 ? 500 : 1000;
+    const axMax = Math.ceil(maxB / step) * step, W = 340, x0 = 10, x1 = W - 10, X = b => x0 + (x1 - x0) * b / axMax;
+    // Tick labels in seconds, kept apart: none too close to "Winner", the last tick or each other.
+    const lbl = b => '+' + (step >= 100 ? b / 100 : (b / 100).toFixed(1)) + 's';
+    let ticks = '', lastX = x0 + 30;
+    for (let b = step; b <= axMax; b += step) {
+      const x = X(b), end = b === axMax;
+      ticks += `<line class="tl" x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="19" y2="29"/>`;
+      if ((end ? x - lastX >= 44 : x - lastX >= 40 && X(axMax) - x >= 44)) { ticks += `<text class="tk" x="${x.toFixed(1)}" y="46" text-anchor="${end ? 'end' : 'middle'}">${lbl(b)}</text>`; lastX = x; }
+    }
+    const dots = shown.slice().reverse().map(r => `<circle class="d${r.rank <= 3 ? ' p' : ''}${mine(r) ? ' y' : ''}${r.projected ? ' e' : ''}" cx="${X(r.behind).toFixed(1)}" cy="24" r="${r.rank <= 3 || mine(r) ? 5.5 : 4}"><title>${esc(r.rank + '. ' + r.name + (r.rank > 1 ? ' +' + T(r.behind) : ''))}</title></circle>`).join('');
+    const many = shown.length < s.ranked.length;
+    h += `<div class="story-won"><span>${live ? 'Leads by' : 'Won by'}</span><b>${s.est ? '≈' : ''}${T(s.margin)}s</b></div><ol class="toplist">${podList}</ol>`
+      + `<svg class="gs" viewBox="0 0 ${W} 52" role="img" aria-label="Gaps behind the ${live ? 'leader' : 'winner'}"><line class="ax" x1="${x0}" x2="${x1}" y1="24" y2="24"/>${ticks}<text class="tk" x="${x0}" y="46">${live ? 'Leader' : 'Winner'}</text>${dots}</svg>`
+      + `<p class="note" style="margin:2px 0 0">${many ? 'The top 30' + (shown.length > 30 ? ' and your racers' : '') : 'Every finisher'}, by time behind${s.ranked.some(mine) ? '. Your racers are red' : ''}${live && s.ranked.some(r => r.projected) ? '. Hollow dots are pace estimates' : ''}.</p>`;
+  }
+  if (s.podium.length === 3) {
+    // A bump chart on even steps: every place on it gets its own level, so nothing overlaps.
+    const vals = r => [r.r1Rank, r.r2Rank, r.rank];
+    const levels = [...new Set(s.podium.flatMap(vals))].sort((a, b) => a - b), gapY = 30, yT = 34;
+    const Y = p => yT + levels.indexOf(p) * gapY, cx = [36, 138, 240], H = yT + (levels.length - 1) * gapY + 18;
+    const order = s.podium.map((r, i) => [r, i + 1]).reverse();
+    const lines = order.map(([r, c]) => `<polyline class="ln p${c}" points="${vals(r).map((v, j) => cx[j] + ',' + Y(v)).join(' ')}"/>`).join('');
+    const circles = order.map(([r, c]) => vals(r).map((v, j) => `<circle class="c p${c}" cx="${cx[j]}" cy="${Y(v)}" r="12"/><text class="n" x="${cx[j]}" y="${Y(v)}">${v}</text>`).join('')).join('');
+    const names = s.podium.map(r => `<text class="nm" x="${cx[2] + 20}" y="${Y(r.rank)}">${esc(surname(r).slice(0, 12))}</text>`).join('');
+    h += `<h3 class="sh">How the podium was built</h3><svg class="pod" viewBox="0 0 340 ${H}" role="img" aria-label="${esc(s.podium.map(r => surname(r) + ': ' + ord(r.r1Rank) + ' in run 1, ' + ord(r.r2Rank) + ' in run 2, ' + ord(r.rank) + ' final').join('; '))}">`
+      + `<text class="h" x="${cx[0]}" y="12">Run 1</text><text class="h" x="${cx[1]}" y="12">Run 2</text><text class="h" x="${cx[2]}" y="12">Final</text>${lines}${circles}${names}</svg>`;
+  }
+  const fact = (label, big, sub) => `<div class="fact"><span>${label}</span><b>${big}</b><small>${sub}</small></div>`;
+  const who = r => natFlag(r.nat) + esc(surname(r));
+  let facts = '';
+  if (s.fast1) facts += fact(!s.two ? (live ? 'Fastest run so far' : 'Fastest run') : live && R.state === 'run1' ? 'Fastest run 1 so far' : 'Fastest run 1', esc(T(s.fast1.t)), who(s.fast1.r) + (s.fast1.by ? ` <span class="by">by ${esc(T(s.fast1.by))}</span>` : ''));
+  if (s.fast2) facts += fact(live ? 'Fastest run 2 so far' : 'Fastest run 2', esc(T(s.fast2.t)), who(s.fast2.r) + (s.fast2.by ? ` <span class="by">by ${esc(T(s.fast2.by))}</span>` : ''));
+  if (s.mover) facts += fact(live ? 'Biggest mover so far' : 'Biggest mover', `▲${s.mover.move}`, who(s.mover) + ` <span class="by">${ord(s.mover.r1Rank)} to ${ord(s.mover.rank)}</span>`);
+  if (facts) h += `<div class="facts">${facts}</div>`;
+  return h;
+}
+
+// The field: how every racer's day ended (or hasn't yet), in one bar.
+function fieldHtml(s){
+  const f = s.field, parts = [['f-fin', f.finished, 'Finished'], ['f-o1', f.out1, s.two ? 'DNF or DSQ run 1' : 'DNF or DSQ'], ['f-o2', f.out2, 'DNF or DSQ run 2'],
+    ['f-d2', f.dns2, 'DNS run 2'], ['f-d1', f.dns1, 'DNS'], ['f-tc', f.toCome, 'Still to run']].filter(p => p[1]);
+  return `<div class="st"><span>The field<span class="meta">${f.total} racers</span></span><b></b><div class="field" aria-hidden="true">${parts.map(p => `<i class="${p[0]}" style="flex:${p[1]}"></i>`).join('')}</div>`
+    + `<div class="flegend">${parts.map(p => `<span><i class="${p[0]}"></i><b>${p[1]}</b> ${p[2]}</span>`).join('')}</div></div>`;
 }
 
 // "Built on the numbers. Checked against FIS.": what's been checked, how, and what's still an estimate.
@@ -1057,6 +1151,18 @@ function renderDay(g, race){
     now = sec('On course', on) + (showDown ? sec(down.length === 1 ? 'Last racer down' : `Last ${down.length} down`, down) : '');
     if (now) now += '<li class="nowhead">Results</li>';
   }
+  // Total, Run 1 or Run 2: a run view sorts by that run's time and shows its places and gaps.
+  const two = race.runs !== 1 && R.rows.some(r => r.r1.t != null);
+  if (!two) S.view = 'total';
+  const view = S.view === 'r1' || S.view === 'r2' ? S.view : 'total';
+  $('viewSeg').hidden = !two; $('viewNote').hidden = view === 'total';
+  [...$('viewSeg').children].forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
+  if (view !== 'total') {
+    const key = view, best = R.rows.reduce((m, r) => r[key].t != null && (m == null || r[key].t < m) ? r[key].t : m, null);
+    const grp = r => r[key].t != null ? 0 : r[key].oc ? 1 : (key === 'r1' ? r.wait1 : r.wait2 || r.wait1) ? 2 : key === 'r2' && r.r1.t == null ? 4 : 3;
+    const list = rows.slice().sort((a, b) => grp(a) - grp(b) || (grp(a) === 0 ? a[key].t - b[key].t : 0) || (+a.bib - +b.bib));
+    $('rows').innerHTML = list.map(r => rowRun(r, race, key, best)).join('') || '<li class="empty">No racers match.</li>';
+  } else
   $('rows').innerHTML = now + (rows.map(r => rowDay(r, race, R.disc.code, dk)).join('') || '<li class="empty">No racers match.</li>');
   exportRows = rows.map(r => ({ Rank: r.est != null ? (r.projected ? '≈' : '') + r.rank : r.wait1 ? 'to run' : (r.r1.t != null ? r.r2.s : r.r1.s), Racer: r.name, Club: r.club, Class: r.cls, Bib: r.bib, Time: (r.projected ? '≈' : '') + T(r.est), 'Race points': P(r.rp), Score: (r.projected ? '≈' : '') + P(r.result), 'List points': P(r.fp), 'vs list': r.delta == null ? '' : P(r.delta) }));
 }
@@ -1073,8 +1179,11 @@ function rowDay(r, race, D, dk){
   const oc = !!(r.r1.oc || r.r2.oc);   // on course right now, says live timing
   const ol = outlook(k, D, dk), E = proj ? ' class="est"' : '';
   const nx = ol && ol.pNext.pts != null && r.fp != null && ol.pNext.pts !== r.fp ? `<small class="nx">next list ${proj ? '≈' : ''}${P(ol.pNext.pts)}</small>` : '';
+  // Places gained or lost since run 1, once both runs are in (in class when a class is picked).
+  const mv = fin && !proj ? (S.cls ? r.clsMove : r.move) : null;
+  const mvH = mv ? `<i class="mv ${mv > 0 ? 'up' : 'dn'}" title="${mv > 0 ? 'Up' : 'Down'} ${Math.abs(mv)} from run 1">${mv > 0 ? '▲' : '▼'}${Math.abs(mv)}</i>` : '';
   const rk = has
-    ? `<b${E}>${S.cls ? r.clsRank : r.rank}</b>${oc ? '<small class="ocs">on course</small>' : `<small>${S.cls ? ord(r.rank) + ' overall' : r.cls ? esc(r.cls) + ' ' + ord(r.clsRank) : ''}</small>`}`
+    ? `<b${E}>${S.cls ? r.clsRank : r.rank}</b>${oc ? '<small class="ocs">on course</small>' : `<small>${S.cls ? ord(r.rank) + ' overall' : r.cls ? esc(r.cls) + ' ' + ord(r.clsRank) : ''}</small>`}${mvH}`
     : oc ? '<b class="oc" aria-hidden="true">●</b><small class="ocs">on course</small>'
     : r.wait1 ? '<b>-</b><small>to run</small>'
     : `<b>${esc(r.r1.t != null ? r.r2.s : r.r1.s)}</b><small>run ${r.r1.t != null ? 2 : 1}</small>`;
@@ -1088,6 +1197,28 @@ function rowDay(r, race, D, dk){
     : `<b class="na">-</b>${r.fp != null ? `<small>list ${P(r.fp)}</small>` : ''}${nx}`;
   return `<li class="row${home ? ' home' : ''}${has || oc ? '' : r.wait1 ? ' wait' : ' out'}${oc ? ' oc' : ''}${proj ? ' proj' : ''}" data-k="${esc(k)}" data-r="${esc(race.id)}" tabindex="0"><div class="rk">${rk}</div>
     <div class="who"><b>${favMark(k)}${flagOf(r.club)}${esc(r.name)}</b><span>${tag(r)}</span><span>${line}</span></div>
+    <div class="pts">${pts}</div></li>`;
+}
+
+// One run on its own (the Run 1 and Run 2 views): that run's place and time, and the gap to the fastest.
+// Points and scores belong to the total, so they stay in the Total view.
+function rowRun(r, race, key, best){
+  const x = r[key], n = key === 'r1' ? 1 : 2, k = rkey(r), home = S.homes.includes(r.club), oc = !!x.oc;
+  const waiting = key === 'r1' ? r.wait1 : r.wait2, out1 = key === 'r2' && r.r1.t == null && !r.wait1;
+  const place = S.cls ? r[key + 'ClsRank'] : r[key + 'Rank'];
+  const rk = x.t != null ? `<b>${place}</b><small>run ${n}</small>`
+    : oc ? '<b class="oc" aria-hidden="true">●</b><small class="ocs">on course</small>'
+    : waiting || (key === 'r2' && r.wait1) ? '<b>-</b><small>to run</small>'
+    : out1 ? `<b>${esc(r.r1.s || '-')}</b><small>run 1</small>`
+    : `<b>${esc(x.s || '-')}</b><small>run ${n}</small>`;
+  const other = key === 'r1' ? r.r2 : r.r1;
+  const line = r.total != null ? `Total ${T(r.total)} · ${ord(r.rank)} overall`
+    : other.t != null ? `Run ${3 - n} ${T(other.t)}${key === 'r1' && r.wait2 ? ' · run 2 to come' : ''}`
+    : key === 'r1' && r.wait2 ? 'Run 2 to come'
+    : key === 'r1' && x.t != null && r.r2.s ? `Run 2 ${esc(r.r2.s)}` : '';
+  const pts = x.t != null ? `<b>${T(x.t)}</b><small>${best != null && x.t > best ? '+' + T(x.t - best) : 'fastest'}</small>` : '<b class="na">-</b>';
+  return `<li class="row${home ? ' home' : ''}${x.t != null || oc ? '' : waiting || (key === 'r2' && r.wait1) ? ' wait' : ' out'}${oc ? ' oc' : ''}" data-k="${esc(k)}" data-r="${esc(race.id)}" tabindex="0"><div class="rk">${rk}</div>
+    <div class="who"><b>${favMark(k)}${flagOf(r.club)}${esc(r.name)}</b><span>${tag(r)}</span>${line ? `<span>${line}</span>` : ''}</div>
     <div class="pts">${pts}</div></li>`;
 }
 
@@ -1474,6 +1605,7 @@ document.addEventListener('click', e => {
   else if (d.smode) S.smode = d.smode;
   else if (d.sdisc) S.sdisc = d.sdisc;
   else if (d.place != null) S.byClass = d.place === '1';
+  else if (d.view) S.view = d.view;
   else if (d.del) { delRace(d.del); return; }
   else if (d.home != null) { S.clubOpen = true; S.homes = S.homes.includes(d.home) ? S.homes.filter(c => c !== d.home) : S.homes.concat(d.home); }
   else if (b.id === 'clubToggle') S.clubOpen = !S.clubOpen;
