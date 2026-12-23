@@ -17,11 +17,11 @@ WVSC|Windermere Valley Ski Club|Invermere, BC|
 SPAC|Sun Peaks Alpine Club|Sun Peaks, BC|
 RMR|Red Mountain Racers|Rossland, BC|
 MWSC|Mount Washington Ski Club|Vancouver Island, BC|
-VST|VST, North Shore mountains|Grouse, Cypress and Seymour, BC|
-SMITH|Smithers|Smithers, BC|
-BLKDG|Black Dogs|BC|
+VST|Vancouver Ski Team (Cypress Ski Club)|Cypress and Grouse mountains, BC|
+SMITH|Smithers Ski & Snowboard Club|Smithers, BC|
+BLKDG|Black Dogs Ski Club|Lake Louise, Alberta (races in BC Alpine)|
 STOKE|Stoke Alpine Racing||
-APEX2|Apex2100||
+APEX2|Apex2100 International Ski Academy|Tignes, France|
 OST|Ontario Ski Team|Alpine Ontario's provincial team|
 GEORG|Georgian Peaks Club|Ontario|
 QST|Quebec Ski Team|Ski Québec Alpin's provincial team|
@@ -39,3 +39,5 @@ ODST|Ontario Development Ski Team|Alpine Ontario, based in Collingwood|
 BMA|Burke Mountain Academy|East Burke, Vermont|VT
 CMAC|Crystal Mountain Alpine Club|Crystal Mountain, Washington|WA
 MARS|Montana Alpine Race School|Blacktail Mountain, Montana|MT
+NATC|National Alpine Training Centre|Nakiska, Alberta|
+BSEF|Big Sky Ski Education Foundation|Big Sky, Montana|MT

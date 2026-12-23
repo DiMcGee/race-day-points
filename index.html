@@ -498,28 +498,36 @@ const ASSOC = { AASA: 'Alberta Alpine', BCA: 'BC Alpine', AOA: 'Alpine Ontario',
 let clubNames = new Map();
 const parseClubNames = text => new Map(String(text || '').split(/\r?\n/).filter(l => l && l[0] !== '#' && l.includes('|')).map(l => l.split('|'))
   .map(([code, name, where, state]) => [code.trim().toUpperCase(), { name: (name || '').trim(), where: (where || '').trim(), state: (state || '').trim() }]));
+// Racers whose own club differs from the club they race for (home-clubs.txt, from their FIS profile): FIS code → club code.
+let homeClubs = new Map();
+const parseHomeClubs = text => new Map(String(text || '').split(/\r?\n/).filter(l => l && l[0] !== '#' && l.includes('|')).map(l => l.split('|'))
+  .map(([fis, club]) => [String(fis).trim(), String(club || '').trim().toUpperCase()]).filter(([f, c]) => f && c));
 // Racer records and club names change during the day (the racer update, Alpine Canada's entry files). Open pages
 // fetch them again every 15 minutes and when they come back on screen, and redraw only if something changed.
-let lastData = { ath: '', clubs: '' }, dataAt = 0;
+let lastData = { ath: '', clubs: '', homes: '' }, dataAt = 0;
 async function refreshData(){
   if (!loaded || Date.now() - dataAt < 15 * 60000) return;
   dataAt = Date.now();
   const t = Date.now(), get = (u, json) => fetch(u + '?t=' + t, { cache: 'no-store' }).then(r => r.ok ? (json ? r.json() : r.text()) : null).catch(() => null);
-  const [a, cn] = await Promise.all([get('athletes.json', true), get('club-names.txt')]);
-  const athText = a ? JSON.stringify(a) : lastData.ath, clubText = cn != null ? cn : lastData.clubs;
-  if (athText === lastData.ath && clubText === lastData.clubs) return;
+  const [a, cn, hc] = await Promise.all([get('athletes.json', true), get('club-names.txt'), get('home-clubs.txt')]);
+  const athText = a ? JSON.stringify(a) : lastData.ath, clubText = cn != null ? cn : lastData.clubs, homeText = hc != null ? hc : lastData.homes;
+  if (athText === lastData.ath && clubText === lastData.clubs && homeText === lastData.homes) return;
   if (a && athText !== lastData.ath && Array.isArray(a.athletes) && a.athletes.length) {
     const next = {}; a.athletes.forEach(x => { x.checked = x.checked || a.checked; next[rkey(x)] = x; });
     seedAth = next; listCheck = a.listCheck || listCheck;
   }
   if (clubText !== lastData.clubs) clubNames = parseClubNames(clubText);
-  lastData = { ath: athText, clubs: clubText };
+  if (homeText !== lastData.homes) homeClubs = parseHomeClubs(homeText);
+  lastData = { ath: athText, clubs: clubText, homes: homeText };
   render(); renderChecks();
 }
 const clubInfo = c => clubNames.get(String(c || '').toUpperCase()) || null;
+const homeClubOf = k => { const a = athlete(k); return (a && a.fiscode != null && homeClubs.get(String(a.fiscode))) || ''; };
+// A US racer's state: from the club they race for, or else from their own club when that is in home-clubs.txt.
 const provOf = (k, club) => {
   const a = athlete(k); if (a && PROV[a.ptso]) return PROV[a.ptso];
-  const ci = natOf(k) === 'USA' && clubInfo(club); return (ci && ci.state) || '';
+  if (natOf(k) !== 'USA') return '';
+  const ci = clubInfo(club), hi = clubInfo(homeClubOf(k)); return (ci && ci.state) || (hi && hi.state) || '';
 };
 const clubPlace = (club, k) => [club, provOf(k, club)].filter(Boolean).join(', ');
 const tag = r => natFlag(r.nat) + [clubPlace(r.club, rkey(r)), r.cls, r.bib ? 'bib ' + r.bib : ''].filter(Boolean).map(esc).join(' · ');
@@ -1279,7 +1287,9 @@ function renderSheet(){
       + `</table><p class="note">Now is the FIS list in use today. Next counts every result up to the next list's cut-off, including races still unofficial here.</p></section>`
     : '';
   const ci = clubInfo(r.club), rec0 = athlete(o.k), assoc = rec0 && ASSOC[rec0.ptso];
-  const clubLine = ci || assoc ? `<p class="clubline">${ci ? esc(ci.name) + (ci.where ? `, ${esc(ci.where)}` : '') : esc(r.club || '')}${assoc ? `<span>Races for ${esc(assoc)}</span>` : ''}</p>` : '';
+  const hc = homeClubOf(o.k), hi = hc && hc !== String(r.club || '').toUpperCase() ? clubInfo(hc) : null;
+  const subs = [assoc ? `Races for ${esc(assoc)}` : '', hi ? `Home club: ${esc(hi.name)}${hi.where ? ', ' + esc(hi.where) : ''}` : ''].filter(Boolean);
+  const clubLine = ci || subs.length ? `<p class="clubline">${ci ? esc(ci.name) + (ci.where ? `, ${esc(ci.where)}` : '') : esc(r.club || '')}${subs.map(s => `<span>${s}</span>`).join('')}</p>` : '';
   $('panel').innerHTML = `<div class="sh-top"><div><h2 id="shName">${favMark(o.k)}${esc(r.name)}</h2><p>${flagOf(r.club)}${tag(r)}</p>${clubLine}</div><button type="button" class="x" data-close="1">Close</button></div>
     <p class="when">${esc(dt.label)} · ${esc(R.disc.name)} · ${esc(title(race.resort))}</p>${acts}${today}${list}${season}`;
   if ($('sheet').hidden) { lastFocus = document.activeElement; $('sheet').hidden = false; document.body.classList.add('lock'); $('panel').focus(); }
@@ -1539,9 +1549,9 @@ function start(d){
   const reveal = () => document.body.classList.remove('booting');
   setTimeout(reveal, 6000);   // never stays hidden
   const get = (u, as) => fetch(u).then(r => { if (!r.ok) throw new Error(r.status); return as === 'json' ? r.json() : r.text(); });
-  Promise.all([get('races.txt'), get('athletes.json', 'json').catch(() => ({ athletes: [] })), get('club-names.txt').catch(() => '')])
-    .then(([t, a, cn]) => {
-      clubNames = parseClubNames(cn); lastData = { ath: JSON.stringify(a), clubs: String(cn) }; dataAt = Date.now();
+  Promise.all([get('races.txt'), get('athletes.json', 'json').catch(() => ({ athletes: [] })), get('club-names.txt').catch(() => ''), get('home-clubs.txt').catch(() => '')])
+    .then(([t, a, cn, hc]) => {
+      clubNames = parseClubNames(cn); homeClubs = parseHomeClubs(hc); lastData = { ath: JSON.stringify(a), clubs: String(cn), homes: String(hc) }; dataAt = Date.now();
       seed = RP.parseSeed(t);
       seed.forEach(r => { r.srv = +r.srv || 0; r.updated = +r.updated || 0; });
       (a.athletes || []).forEach(x => { x.checked = x.checked || a.checked; seedAth[rkey(x)] = x; });

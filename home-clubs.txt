@@ -1,0 +1,4 @@
+# Racers whose own club is not the one live timing lists them under, for the racer cards.
+# FIS code|club code (as in club-names.txt)|where that comes from
+# Club facts only: a US racer's state comes from their club, never from personal details.
+6534561|CMAC|FIS profile lists Crystal Mountain Alpine Club
