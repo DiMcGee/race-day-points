@@ -36,7 +36,6 @@ FVSEF|Flathead Valley Ski Education Foundation|Whitefish, Montana|MT
 SARS|Schweitzer Alpine Racing School|Sandpoint, Idaho|ID
 MRST|Mt. Rose Ski Team|Mt. Rose, Nevada|NV
 ODST|Ontario Development Ski Team|Alpine Ontario, based in Collingwood|
-NATC|NATC|Silver Star, BC|
 BMA|Burke Mountain Academy|East Burke, Vermont|VT
 CMAC|Crystal Mountain Alpine Club|Crystal Mountain, Washington|WA
 MARS|Montana Alpine Race School|Blacktail Mountain, Montana|MT
