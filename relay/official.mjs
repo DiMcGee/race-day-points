@@ -20,6 +20,14 @@ const HEAD = { 'user-agent': 'Mozilla/5.0 (compatible; RaceDayPoints/1.0; +https
 const DAY = 86400000;
 // The date in Alberta, for the confirmed= and fisdiff= lines the page's "Checked against FIS" card reads.
 export const dayIn = (t = Date.now()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Edmonton' }).format(new Date(t));
+// Midnight at the start of a race day in Alberta, at whatever UTC offset Alberta keeps that day (the time zone database
+// knows it, so nothing here assumes -06:00 or -07:00).
+const albertaOffsetAt = t => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Edmonton', hourCycle: 'h23', year: 'numeric', month: '2-digit',
+    day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(t)).map(x => [x.type, x.value]));
+  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(t / 1000) * 1000;
+};
+export const albertaMidnight = key => { const t = Date.parse(key + 'T00:00:00Z'); return t - albertaOffsetAt(t); };
 
 const clean = s => s.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#0?39;|&rsquo;|&apos;/g, "'")
   .replace(/\s+/g, ' ').trim();
@@ -141,7 +149,7 @@ export async function importListed(log, file = 'races.txt', list = 'fis.txt') {
   catch (e) { return false; }
   let text = readFileSync(file, 'utf8'), changed = false;
   const built = [];
-  const now = Date.now(), dayStart = r => Date.parse(RP.raceDate(r).key + 'T00:00:00-07:00');
+  const now = Date.now(), dayStart = r => albertaMidnight(RP.raceDate(r).key);
   // Expected races from the FIS calendar that never showed up on live timing (Vola, FIS live...): their turn too.
   const unfound = RP.parseSeed(text).filter(r => r.placeholder && r.fis && now - dayStart(r) > 18 * 3600000 && now - dayStart(r) < 45 * DAY);
   for (const p of unfound) {
@@ -197,7 +205,7 @@ export function noteDiff(text, id, day, exact, of) {
 export async function checkOfficial(log, file = 'races.txt', now = Date.now()) {
   let text = readFileSync(file, 'utf8');
   const races = RP.parseSeed(text);
-  const dayStart = r => Date.parse(RP.raceDate(r).key + 'T00:00:00-07:00');   // race day, Mountain time
+  const dayStart = r => albertaMidnight(RP.raceDate(r).key);   // race day starts at midnight in Alberta
   const todo = races.filter(r => r.status !== 'official' && !r.placeholder && (r.codex || r.fis || r.fisevent) && /^\d+$/.test(r.id)
     && now - dayStart(r) > 18 * 3600000 && now - dayStart(r) < 45 * DAY);   // from 6 PM on race day, for 45 days
   if (!todo.length) return false;
