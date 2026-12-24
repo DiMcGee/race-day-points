@@ -467,3 +467,9 @@
 # ENL Garceau_GS, 2027-01-10 (alpinepoints.ca entry file 6608)
 102934|SQA|MSA
 103563|SQA|VSC
+# Super Serie_Val Saint Come SL, 2027-01-08 (alpinepoints.ca entry file 6607)
+6101357|SQA|MORIN
+6101232|SQA|STSAV
+6101256|SQA|OLYM
+6101191|AOA|GEORG
+6101261|SQA|BROM
