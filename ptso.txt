@@ -473,3 +473,7 @@
 6101256|SQA|OLYM
 6101191|AOA|GEORG
 6101261|SQA|BROM
+# Super Serie_Val Saint Come SL, 2027-01-08 (alpinepoints.ca entry file 6607)
+109059|AOA|CRAIG
+# ENL Mont-Blanc SL, 2027-01-10 (alpinepoints.ca entry file 6609)
+6101390|SQA|RELAI
