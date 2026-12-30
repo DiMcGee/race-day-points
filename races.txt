@@ -1128,3 +1128,67 @@ fis=135484
 fisevent=64351
 level=L3
 category=FIS
+
+@race pending-135489
+name=LAKE LOUISE
+event=Slalom
+gender=Men
+resort=LAKE LOUISE
+region=CAN
+start=01/09/2027
+status=unofficial
+state=pre
+placeholder=1
+codex=0863
+fis=135489
+fisevent=64351
+level=L3
+category=FIS
+
+@race pending-135488
+name=LAKE LOUISE
+event=Slalom
+gender=Men
+resort=LAKE LOUISE
+region=CAN
+start=01/09/2027
+status=unofficial
+state=pre
+placeholder=1
+codex=0864
+fis=135488
+fisevent=64351
+level=L3
+category=FIS
+
+@race pending-135491
+name=LAKE LOUISE
+event=Slalom
+gender=Women
+resort=LAKE LOUISE
+region=CAN
+start=01/09/2027
+status=unofficial
+state=pre
+placeholder=1
+codex=5825
+fis=135491
+fisevent=64351
+level=L3
+category=FIS
+
+@race pending-135490
+name=LAKE LOUISE
+event=Slalom
+gender=Women
+resort=LAKE LOUISE
+region=CAN
+start=01/09/2027
+status=unofficial
+state=pre
+placeholder=1
+codex=5826
+fis=135490
+fisevent=64351
+level=L3
+category=FIS
