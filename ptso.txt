@@ -501,3 +501,7 @@
 # Haywood Race Series BC Cup, 2027-01-22 (alpinepoints.ca entry file 6559)
 108811|AASA|BANFF
 108805|AASA|PANO
+# Super Serie_Val Saint Come SL, 2027-01-08 (alpinepoints.ca entry file 6607)
+108627|BCA|WHIST
+# Super Serie Saint-Sauveur SL, 2027-01-25 (alpinepoints.ca entry file 6606)
+6101391|SQA|SGAB
