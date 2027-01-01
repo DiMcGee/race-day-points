@@ -505,3 +505,7 @@
 108627|BCA|WHIST
 # Super Serie Saint-Sauveur SL, 2027-01-25 (alpinepoints.ca entry file 6606)
 6101391|SQA|SGAB
+# Super Serie_Val Saint Come SL, 2027-01-08 (alpinepoints.ca entry file 6607)
+6101119|SQA|ESCF
+# Super Serie SAINTE ANNE, 2027-02-20 (alpinepoints.ca entry file 6613)
+6100432|AOA|CRAIG
